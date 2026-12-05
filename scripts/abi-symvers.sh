@@ -26,7 +26,7 @@ main() {
     manifest_count="$(jq -r '.symbols | length' "$MANIFEST")"
     jq -r '.symbols | to_entries[] | "\(.key) \(.value)"' "$MANIFEST" | LC_ALL=C sort >"$TMP_DIR/manifest"
     awk '$1 ~ /^0x/ { print $2, $1 }' "$SYMVERS" | LC_ALL=C sort >"$TMP_DIR/built"
-    join "$TMP_DIR/manifest" "$TMP_DIR/built" >"$TMP_DIR/joined"
+    LC_ALL=C join "$TMP_DIR/manifest" "$TMP_DIR/built" >"$TMP_DIR/joined"
     matched="$(awk '$2 == $3 { count++ } END { print count + 0 }' "$TMP_DIR/joined")"
     mismatched="$(awk '$2 != $3 { count++ } END { print count + 0 }' "$TMP_DIR/joined")"
     missing=$((manifest_count - matched - mismatched))
