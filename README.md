@@ -87,7 +87,7 @@ See [docs/PINS.md](docs/PINS.md) for the pin format, update procedure and the ke
 ```
 .github/workflows/   build and CI workflows
 anykernel/           AnyKernel3 packaging script
-configs/             ABI baseline and the SUSFS config fragment
+configs/             ABI baseline, stock config, vendor symbol manifest and SUSFS fragment
 docs/                build, install, rollback, ABI, pins, FAQ, architecture and ADRs
 patches/             SUSFS 5.4.283 port and expected rejects
 pins.env             pinned repositories and commit SHAs
@@ -119,6 +119,7 @@ Use `a` when the current slot is `b`. If neither slot boots, restore a known-goo
 - `CONFIG_KALLSYMS_ALL` and `CONFIG_LOCALVERSION`
 - the pinned kernel SHA
 - `vermagic` from a built module
+- vendor symbol CRCs from `configs/vendor-symvers.json`
 
 The vendor modules are built against the stock 5.4.259 QGKI kernel. A rebuilt kernel that changes the release string, LTO/CFI layout or modversions can boot and then lose Wi-Fi, audio, camera or touch. The gate treats that as a failure, not a warning. See [docs/ABI.md](docs/ABI.md).
 

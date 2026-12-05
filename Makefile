@@ -39,6 +39,7 @@ build:
 
 gate:
 	./scripts/abi-gate.sh
+	./scripts/abi-symvers.sh
 
 package:
 	./scripts/package-ak3.sh
@@ -48,6 +49,7 @@ lint:
 	shfmt -d -i 4 -ci scripts/*.sh scripts/lib/*.sh tests/run.sh
 	yamllint -c .yamllint .github/workflows
 	jq empty configs/*.json
+	python3 -m py_compile scripts/tools/*.py
 
 test:
 	./tests/run.sh

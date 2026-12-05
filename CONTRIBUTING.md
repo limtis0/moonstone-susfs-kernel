@@ -28,6 +28,7 @@ make test
 4. If the kernel pin moves, update `kernel_sha`, `kernel_release` and `vermagic` in `configs/abi-baseline.json` to the captured stock values.
 5. Run `make verify-pins`, `make fetch`, `make verify-checkouts` and the relevant tests.
 6. Do not weaken the ABI baseline to make a build pass.
+7. Regenerate `configs/vendor-symvers.json` only from the matching stock QGKI modules; see `docs/ABI.md`.
 
 ## Changing the kernel integration
 
@@ -49,6 +50,7 @@ Add options to `configs/moonstone_susfs.fragment`. The parser accepts `y`, `n`, 
 - `scripts/lib/config.sh`
 - `scripts/lib/common.sh`
 - `scripts/lib/git.sh`
+- `scripts/abi-symvers.sh`
 - pin verification behavior
 
 Use the existing assertion helpers and keep the output in TAP-like `ok` / `not ok` lines.

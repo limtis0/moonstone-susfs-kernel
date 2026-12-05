@@ -120,12 +120,48 @@ test_verify_pins_mismatch() {
     fi
 }
 
+test_abi_symvers() {
+    local dir="$TMP_DIR/symvers"
+    local output
+    local status
+    mkdir -p "$dir"
+    printf '%s\n' '{"symbols":{"printk":"0x11111111","kmalloc":"0x22222222"}}' >"$dir/manifest.json"
+    printf '%s\n' \
+        '0x11111111 printk vmlinux EXPORT_SYMBOL' \
+        '0x22222222 kmalloc vmlinux EXPORT_SYMBOL' >"$dir/Module.symvers"
+    output="$(MODULE_SYMVERS="$dir/Module.symvers" VENDOR_SYMVERS_MANIFEST="$dir/manifest.json" ABI_MIN_MATCHED=2 "$ROOT_DIR/scripts/abi-symvers.sh" 2>&1)"
+    status=$?
+    if [ "$status" -eq 0 ]; then
+        pass "abi-symvers accepts matching CRCs"
+    else
+        fail "abi-symvers accepts matching CRCs ($output)"
+    fi
+    printf '%s\n' '{"symbols":{"printk":"0x11111111","kmalloc":"0x33333333"}}' >"$dir/manifest.json"
+    output="$(MODULE_SYMVERS="$dir/Module.symvers" VENDOR_SYMVERS_MANIFEST="$dir/manifest.json" ABI_MIN_MATCHED=2 "$ROOT_DIR/scripts/abi-symvers.sh" 2>&1)"
+    status=$?
+    if [ "$status" -ne 0 ]; then
+        pass "abi-symvers rejects a CRC mismatch"
+        assert_contains "$output" "crc mismatch" "abi-symvers reports the CRC mismatch"
+    else
+        fail "abi-symvers rejects a CRC mismatch"
+    fi
+    printf '%s\n' '{"symbols":{"printk":"0x11111111"}}' >"$dir/manifest.json"
+    output="$(MODULE_SYMVERS="$dir/Module.symvers" VENDOR_SYMVERS_MANIFEST="$dir/manifest.json" ABI_MIN_MATCHED=2 "$ROOT_DIR/scripts/abi-symvers.sh" 2>&1)"
+    status=$?
+    if [ "$status" -ne 0 ]; then
+        pass "abi-symvers enforces the minimum match count"
+    else
+        fail "abi-symvers enforces the minimum match count"
+    fi
+}
+
 main() {
     require_command git
     test_config_symbol
     test_config_value_from_line
     test_config_value
     test_verify_pins_mismatch
+    test_abi_symvers
     printf '\n%d passed, %d failed, %d skipped\n' "$PASS" "$FAIL" "$SKIP"
     [ "$FAIL" -eq 0 ]
 }

@@ -68,6 +68,27 @@ Store the release, vermagic and required config values in `configs/abi-baseline.
 
 Any mismatch exits non-zero. `make package` is not reached, so no zip and no release are produced.
 
+## Vendor CRC gate
+
+`vermagic` is necessary but not sufficient under `CONFIG_MODVERSIONS`. Each vendor module records the CRC of every kernel symbol it imports. `configs/vendor-symvers.json` records those CRCs for the stock 5.4.259 QGKI modules.
+
+`scripts/abi-symvers.sh` compares the manifest with `out/Module.symvers`:
+
+- any CRC mismatch fails the gate;
+- at least 100 matching symbols are required;
+- missing symbols are reported, because a vendor module can import from another vendor module.
+
+The manifest currently contains 1,485 symbols from 39 QGKI modules. Regenerate it only from the matching stock ROM:
+
+```
+python3 scripts/tools/extract-vendor-symvers.py /path/to/vendor/modules \
+    --output configs/vendor-symvers.json \
+    --label "stock 5.4.259-qgki /vendor/lib/modules" \
+    --vermagic "5.4.259-qgki-g3ad529ef5970"
+```
+
+The manifest is ABI metadata, not source. Do not commit the vendor `.ko` files.
+
 ## Current status
 
 The current crDroid `14.0` head reports 5.4.283. The stock kernel is 5.4.259-qgki-g3ad529ef5970, and the baseline still carries `kernel_sha` as `UNPINNED`. The release string, banner and vermagic checks fail by design.

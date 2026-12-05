@@ -6,3 +6,5 @@ out/
 *.tar.gz
 .ccache/
 .DS_Store
+__pycache__/
+*.pyc

@@ -13,6 +13,7 @@ The repository turns a pinned crDroid SM6375 kernel tree into a boot image that 
 | Pipeline stages | `scripts/*.sh` | Fetch, integrate, build, gate and package |
 | Config fragment | `configs/moonstone_susfs.fragment` | KSU and SUSFS options applied after the defconfig |
 | ABI baseline | `configs/abi-baseline.json` | Release, vermagic, kernel SHA and required config values |
+| Vendor CRC manifest | `configs/vendor-symvers.json` | Symbol CRCs imported by the stock QGKI vendor modules |
 | Packaging inputs | `anykernel/anykernel.sh` | AnyKernel3 device check and boot patching |
 | Build glue | `Makefile` | Stable stage names and a `JOBS=2` default |
 | CI | `.github/workflows/` | Build, release, lint and test |
@@ -86,6 +87,7 @@ BakaSU has SUSFS support in the manager, but the kernel still needs these patche
 - `make kernelrelease`
 - `linux_banner` in `Image`
 - `vermagic` from a built module
+- vendor symbol CRCs from `configs/vendor-symvers.json`
 
 The gate fails closed. A failure means the image is not packaged and never reaches a release.
 
