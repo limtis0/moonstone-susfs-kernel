@@ -1,0 +1,92 @@
+name: build
+
+on:
+  workflow_dispatch:
+    inputs:
+      kernel_ref:
+        description: crDroid kernel ref
+        required: false
+        default: "14.0"
+      bakasu_ref:
+        description: BakaSU ref
+        required: false
+        default: "v4.2.0-rc3"
+      susfs_ref:
+        description: SUSFS ref
+        required: false
+        default: "kernel-5.4"
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 360
+    env:
+      KERNEL_REF: ${{ inputs.kernel_ref || '14.0' }}
+      BAKASU_REF: ${{ inputs.bakasu_ref || 'v4.2.0-rc3' }}
+      SUSFS_REF: ${{ inputs.susfs_ref || 'kernel-5.4' }}
+      JOBS: "4"
+      CC: "ccache clang"
+      HOSTCC: "ccache gcc"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y git curl zip unzip jq ccache bc bison flex libssl-dev libelf-dev device-tree-compiler cpio rsync xz-utils zstd kmod
+
+      - name: cache toolchain
+        uses: actions/cache@v4
+        with:
+          path: work/toolchain
+          key: clang-6877366-11.0
+
+      - name: cache ccache
+        uses: actions/cache@v4
+        with:
+          path: work/ccache
+          key: ccache-${{ github.run_id }}
+          restore-keys: ccache-
+
+      - name: fetch
+        run: ./scripts/fetch.sh
+
+      - name: integrate
+        run: ./scripts/integrate.sh
+
+      - name: build
+        run: ./scripts/build.sh
+
+      - name: abi gate
+        run: ./scripts/abi-gate.sh
+
+      - name: package
+        env:
+          VERSION: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || '' }}
+        run: ./scripts/package-ak3.sh
+
+      - name: upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: moonstone-susfs
+          path: |
+            work/out/arch/arm64/boot/Image
+            work/out/.config
+            dist/*.zip
+            dist/*.json
+            dist/sha256sums.txt
+
+      - name: release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/*.zip
+            dist/*.json
+            dist/sha256sums.txt

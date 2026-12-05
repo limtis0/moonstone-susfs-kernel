@@ -1,0 +1,8 @@
+work/
+dist/
+out/
+*.zip
+*.img
+*.tar.gz
+.ccache/
+.DS_Store
