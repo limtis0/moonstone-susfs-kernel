@@ -10,20 +10,20 @@ device.name2=stone
 device.name3=
 device.name4=
 device.name5=
-supported.versions=
+supported.versions=14
 supported.patchlevels=
 supported.vendorpatchlevels=
 '; }
 
 boot_attributes() {
-set_perm_recursive 0 0 755 644 $RAMDISK/*;
-set_perm_recursive 0 0 750 750 $RAMDISK/init* $RAMDISK/sbin;
+    set_perm_recursive 0 0 755 644 $RAMDISK/*;
+    set_perm_recursive 0 0 750 750 $RAMDISK/init* $RAMDISK/sbin;
 }
 
 BLOCK=boot;
 IS_SLOT_DEVICE=1;
 RAMDISK_COMPRESSION=auto;
-PATCH_VBMETA_FLAG=auto;
+PATCH_VBMETA_FLAG=0;
 
 . tools/ak3-core.sh;
 

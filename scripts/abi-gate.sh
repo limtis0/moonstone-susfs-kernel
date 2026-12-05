@@ -1,21 +1,24 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+. "$SCRIPT_DIR/lib/common.sh"
+. "$SCRIPT_DIR/lib/git.sh"
+. "$SCRIPT_DIR/lib/config.sh"
+
+ROOT_DIR="$(repository_root)"
 WORK_DIR="${WORK_DIR:-$ROOT_DIR/work}"
 KERNEL_DIR="$WORK_DIR/kernel"
 OUT_DIR="${OUT_DIR:-$WORK_DIR/out}"
 BASELINE="$ROOT_DIR/configs/abi-baseline.json"
+PINS="$ROOT_DIR/pins.env"
+CONFIG="$OUT_DIR/.config"
 IMAGE="$OUT_DIR/arch/arm64/boot/Image"
 
-log() {
-    printf '%s\n' "$*"
-}
+export PATH="$WORK_DIR/toolchain/bin:$PATH"
 
-fail() {
-    printf 'error: %s\n' "$*" >&2
-    exit 1
-}
+require_file "$PINS"
+. "$PINS"
 
 read_baseline() {
     jq -r "$1" "$BASELINE"
@@ -29,9 +32,12 @@ check_config() {
     local symbol
     local expected
     local actual
+    require_file "$BASELINE"
+    require_file "$CONFIG"
     while IFS=$'\t' read -r symbol expected; do
-        actual="$(grep -E "^${symbol}=" "$OUT_DIR/.config" | head -1 | cut -d= -f2-)"
-        [ "$actual" = "$expected" ] || fail "$symbol expected $expected got $actual"
+        [ -n "$symbol" ] || continue
+        actual="$(config_value "$CONFIG" "$symbol")"
+        [ "$actual" = "$expected" ] || die "$symbol expected $expected got ${actual:-<unset>}"
     done < <(jq -r '.required_config | to_entries[] | "\(.key)\t\(.value)"' "$BASELINE")
 }
 
@@ -39,36 +45,56 @@ check_release() {
     local expected
     local actual
     expected="$(read_baseline '.kernel_release')"
-    actual="$(kernel_make kernelrelease)"
-    [ "$actual" = "$expected" ] || fail "kernel release expected $expected got $actual"
+    actual="$(kernel_make kernelrelease)" || die "make kernelrelease failed"
+    [ "$actual" = "$expected" ] || die "kernel release expected $expected got $actual"
 }
 
 check_banner() {
     local expected
     local banner
     expected="$(read_baseline '.kernel_release')"
-    banner="$(strings "$IMAGE" | grep -m1 'Linux version' || true)"
-    [[ "$banner" == *"$expected"* ]] || fail "linux_banner mismatch: $banner"
+    banner="$(grep -a -m1 -o 'Linux version [^[:space:]]*' "$IMAGE")" || die "linux_banner not found in $IMAGE"
+    [[ "$banner" == *"$expected"* ]] || die "linux_banner mismatch: $banner"
 }
 
 check_vermagic() {
     local expected
     local module
+    local vermagic
     expected="$(read_baseline '.vermagic')"
-    [ "$expected" = "SKIP" ] && return
+    [ -n "$expected" ] || die "vermagic baseline is empty"
+    [ "$expected" != "SKIP" ] || die "vermagic baseline must not be SKIP"
     module="$(find "$OUT_DIR" -name '*.ko' -print -quit)"
-    [ -n "$module" ] || return
-    modinfo -F vermagic "$module" | grep -Fq "$expected" || fail "vermagic mismatch for $module"
+    [ -n "$module" ] || die "no module found under $OUT_DIR for vermagic check"
+    require_command modinfo
+    vermagic="$(modinfo -F vermagic "$module")" || die "cannot read vermagic from $module"
+    case "$vermagic" in
+        *"$expected"*) ;;
+        *) die "vermagic mismatch for $module: $vermagic" ;;
+    esac
+}
+
+check_source() {
+    local expected
+    expected="$(read_baseline '.kernel_sha')"
+    [ "$expected" != "UNPINNED" ] || die "kernel_sha is UNPINNED in $BASELINE"
+    [ "$KERNEL_SHA" != "UNPINNED" ] || die "KERNEL_SHA is UNPINNED in $PINS"
+    require_command git
+    assert_checkout "$KERNEL_DIR" "$KERNEL_SHA" "kernel"
+    [ "$expected" = "$KERNEL_SHA" ] || die "baseline kernel_sha $expected does not match $PINS $KERNEL_SHA"
 }
 
 main() {
-    command -v jq >/dev/null 2>&1 || fail "missing jq"
-    [ -s "$IMAGE" ] || fail "missing $IMAGE"
+    require_command jq
+    require_command make
+    require_file "$IMAGE"
+    [ -s "$IMAGE" ] || die "empty $IMAGE"
+    check_source
     check_config
     check_release
     check_banner
     check_vermagic
-    log "abi gate passed"
+    log_info "abi gate passed"
 }
 
 main "$@"

@@ -1,45 +1,93 @@
 # Install
 
-## Package
+## What the package is
 
-`dist/moonstone-susfs-<version>-ak3.zip` is an AnyKernel3 package.
+`dist/moonstone-susfs-<version>-ak3.zip` is an AnyKernel3 kernel package. It replaces the kernel in the active `boot` slot and keeps the installed ramdisk.
 
-It checks for `moonstone` or `stone`, patches the active `boot` slot, and keeps the existing ramdisk.
+It is not a KernelSU module. Do not install it from the KernelSU manager's Modules screen. That screen installs modules into the mounted system; it does not flash a boot image.
+
+## Requirements
+
+- POCO X5 5G or Redmi Note 12 5G (`moonstone` / `stone`).
+- crDroid 10.11 based on Android 14, with the stock 5.4.259-qgki kernel family.
+- Unlocked bootloader.
+- `adb` and `fastboot` working on the host.
+- A recovery or a kernel manager that can flash AnyKernel3 zips.
+- A known-good boot image for the current slot, and a second slot that boots.
+- A build that passed `make gate`. Do not flash a build that failed the gate.
 
 ## Before flashing
 
-- Keep a known-good boot image for the current slot.
-- Confirm the other slot boots.
-- Confirm the bootloader is unlocked.
-- Confirm ADB and fastboot work.
-
-## Flash from the root manager
-
-Install the zip from the KernelSU manager. Do not extract it.
+1. Back up the current boot image for both slots.
+2. Confirm the other slot boots before changing the active one.
+3. Confirm the ROM build and the kernel baseline match. A package built for a different ROM base can boot and still break vendor modules.
+4. Keep the previous zip or boot image available for rollback.
 
 ## Flash from a recovery
 
-Sideload or install the zip from the recovery. The package uses the standard AnyKernel3 flow.
+1. Boot the recovery.
+2. Sideload or install the zip:
+
+```
+adb sideload dist/moonstone-susfs-<version>-ak3.zip
+```
+
+3. Reboot to system.
+
+AnyKernel3 checks `ro.product.device` against `moonstone` and `stone`, dumps the active boot slot, replaces the kernel and writes the slot back. It preserves the ramdisk.
+
+## Flash from a kernel manager
+
+1. Open a kernel manager that supports AnyKernel3 zips.
+2. Select `dist/moonstone-susfs-<version>-ak3.zip`.
+3. Flash and reboot.
+
+Do not extract the zip and do not flash `Image` directly with `fastboot flash boot`. The package needs the AnyKernel3 flow to patch the installed ramdisk and the correct slot.
 
 ## First boot
 
-Verify:
+Check the release and root:
 
 ```
 uname -r
 su -c id
-lsmod
 ```
 
-Then check Wi-Fi, audio, camera, touch, calls and mobile data.
+`uname -r` should report the release the build was gated against, not a different branch. Confirm SUSFS is active in the BakaSU manager.
 
-## When the build does not boot
+Then check, in order:
+
+- Wi-Fi
+- audio and calls
+- camera
+- touch
+- mobile data
+- Bluetooth
+- fingerprint
+
+A boot with a missing subsystem is a failed install for this project, even if the UI starts.
+
+## If it does not boot
 
 Switch to the other slot:
 
 ```
+fastboot getvar current-slot
 fastboot --set-active=b
 fastboot reboot
 ```
 
-Replace `b` with the slot that holds the known-good image.
+Use `a` when the current slot is `b`. If neither slot boots, restore a known-good boot image. See [ROLLBACK.md](ROLLBACK.md).
+
+## Reporting a result
+
+Include:
+
+- `uname -r`
+- the build's `build-info.json`
+- the ROM build and Android version
+- the slot used
+- what works and what does not
+- `logcat` and `dmesg` for a boot or module failure
+
+Do not attach a keybox or any attestation material.

@@ -1,112 +1,142 @@
 # moonstone-susfs-kernel
 
-KernelSU (BakaSU) with SUSFS for the POCO X5 5G / Redmi Note 12 5G, codename `moonstone` / `stone`, Qualcomm SM6375, Linux 5.4 QGKI.
+A reproducible BakaSU with SUSFS kernel build for the POCO X5 5G and Redmi Note 12 5G (`moonstone` / `stone`), Qualcomm SM6375, Linux 5.4 QGKI, crDroid 10.11 Android 14.
 
 ## Status
 
-Experimental. The kernel is built from the crDroid 14.0 source tree with BakaSU and the SUSFS `kernel-5.4` patchset. Every build is gated against the stock ABI before it is published.
+| Check | State | Detail |
+|---|---|---|
+| Build | Failing | The ABI gate stops every image built from the current branch. |
+| Device boot | Not validated | No gated image has been booted on `moonstone`. |
+| ABI | Blocked | The branch reports 5.4.283; the stock kernel is 5.4.259-qgki-g3ad529ef5970. |
+| Release | None | 0.1.0 is unreleased. Tags publish only after the gate passes. |
 
-## Source status
+The pipeline, pin verification, ABI gate and packaging are in place. The missing piece is the exact source commit that produced the stock kernel.
 
-The crDroid 14.0 branch currently reports Linux 5.4.283, while the stock kernel is 5.4.259-qgki-g3ad529ef5970. The ABI gate intentionally fails until `KERNEL_REF` is pinned to the commit that produced the stock kernel.
+## Current blockers
 
-`patches/susfs-5.4.283-port.patch` keeps the SUSFS integration working on the current branch. It does not make the module ABI match the stock kernel; the exact 5.4.259 source is still required.
+1. `pins.env` records the head of crDroid `14.0`, which reports Linux 5.4.283, and `configs/abi-baseline.json` still has `kernel_sha` set to `UNPINNED`. The stock device runs 5.4.259-qgki-g3ad529ef5970, so the release string and module ABI do not match.
+2. `patches/susfs-5.4.283-port.patch` keeps SUSFS applying on the current branch. It does not make the ABI match 5.4.259; it has to be re-checked once the kernel pin moves.
+3. No gated image has been booted on the device. Wi-Fi, audio, camera, touch, calls and mobile data are unverified.
+4. No release artifact exists. The release job is wired but has never run with a green gate.
 
-## Device baseline
+Do not flash a build that fails `make gate`.
 
-| Item | Value |
-|---|---|
-| Device | POCO X5 5G / Redmi Note 12 5G |
-| Codename | `moonstone` / `stone` |
-| SoC | Qualcomm SM6375 |
-| ROM | crDroid 10.11, Android 14 |
-| Kernel | 5.4.259-qgki-g3ad529ef5970 |
-| Defconfig | `moonstone_defconfig` |
-| Toolchain | clang 11.0.2, build 6877366, based on r383902b1 |
+## Install
 
-The stock kernel is built with `CONFIG_LTO_CLANG=y`, `CONFIG_CFI_CLANG=y` and `CONFIG_MODVERSIONS=y`. Those settings are part of the vendor module ABI and are checked by `scripts/abi-gate.sh`.
+The zip is an AnyKernel3 package. Flash it from a recovery or a kernel manager. Do not install it with the KernelSU module installer.
 
-## Repository layout
+1. Keep a known-good boot image for the current slot and confirm the other slot boots.
+2. Confirm the bootloader is unlocked and `adb` and `fastboot` work.
+3. Flash `dist/moonstone-susfs-<version>-ak3.zip` from the recovery (`adb sideload`) or from a kernel manager that accepts AnyKernel3 zips.
+4. Reboot and verify `uname -r`, root, Wi-Fi, audio, camera, touch, calls and mobile data.
+
+AnyKernel3 checks for `moonstone` or `stone`, patches the active `boot` slot and keeps the existing ramdisk. It is not a KernelSU module: the KernelSU manager's Modules screen installs modules into the mounted system, not a boot image.
+
+See [docs/INSTALL.md](docs/INSTALL.md) for the full procedure and [docs/ROLLBACK.md](docs/ROLLBACK.md) for recovery.
+
+## Build requirements
+
+- Linux x86_64. Ubuntu 22.04 or newer is the tested host.
+- 16 GB RAM minimum, 32 GB recommended.
+- 100 GB free disk.
+- `git`, `curl`, `zip`, `unzip`, `jq`, `ccache`, `bc`, `bison`, `flex`, `libssl-dev`, `libelf-dev`, `device-tree-compiler`, `cpio`, `rsync`, `xz-utils`, `zstd` and `kmod`.
+
+The build uses full LTO and CFI, which are memory-heavy. `make` defaults to `JOBS=2`; the CI workflow sets the same. Raising `JOBS` on a 16 GB host usually ends in an OOM kill or a very slow swap-bound build.
 
 ```
-configs/        ABI baseline and the KSU/SUSFS config fragment
-scripts/        fetch, integrate, build, gate, package
-docs/           build, install, rollback and ABI notes
-anykernel/      AnyKernel3 packaging inputs
-.github/        workflow
+make
 ```
 
-## Build
+`make` runs `verify-pins`, `fetch`, `verify-checkouts`, `integrate`, `build`, `gate` and `package`. The result is `dist/moonstone-susfs-<version>-ak3.zip`, `dist/build-info.json` and `dist/sha256sums.txt`.
 
-Requirements: Ubuntu 22.04 or newer, at least 16 GB of RAM, 100 GB of free disk, and `git`, `curl`, `zip`, `unzip`, `jq`, `ccache`, `bc`, `bison`, `flex`, `libssl-dev`, `libelf-dev`, `device-tree-compiler`, `cpio`, `rsync`, `xz-utils`, `zstd` and `kmod`.
+Individual stages:
 
 ```
+make verify-pins
 make fetch
+make verify-checkouts
 make integrate
 make build
 make gate
 make package
 ```
 
-`make` runs all five stages. The result is `dist/moonstone-susfs-<version>-ak3.zip`.
+`make lint` and `make test` do not fetch or build.
 
-The build reads these environment variables:
+See [docs/BUILD.md](docs/BUILD.md) for stage details and cache use.
 
-| Variable | Default |
-|---|---|
-| `KERNEL_REPO` | crDroid `android_kernel_xiaomi_sm6375` |
-| `KERNEL_REF` | `14.0` |
-| `BAKASU_REPO` | `Baka-SU/BakaSU` |
-| `BAKASU_REF` | `v4.2.0-rc3` |
-| `SUSFS_REPO` | `simonpunk/susfs4ksu` |
-| `SUSFS_REF` | `kernel-5.4` |
-| `JOBS` | `nproc` |
+## Pins
 
-`KERNEL_REF` must be replaced with the exact commit that produced `5.4.259-qgki-g3ad529ef5970` once that commit is identified. A branch name works for a first build, but it is not reproducible.
+Every source is pinned by full commit SHA in `pins.env`. The workflow reads that file; it does not accept branch names as build inputs.
 
-## Installation
+| Source | Ref | Pin | State |
+|---|---|---|---|
+| crDroid SM6375 kernel | `14.0` | `42e99ef7fcd885b2e8c2ebbc7e0c700f1294c52d` | Provisional, reports 5.4.283 |
+| BakaSU | `v4.2.0-rc3` | `239e1e8871b8fcd51a6e5b3002e0ba522fdd99fb` | Pinned |
+| SUSFS | `kernel-5.4` | `76affd70abf61d77feb0a132f61365d6848505df` | Pinned |
+| AnyKernel3 | `master` | `41f04bdb4ee30a44e429c2c1131d5e8bb32b15f1` | Pinned |
+| Android clang 6877366 | `11.0` | `730a4d0dc0bad4a69ce02382daecdebc126c0a7c` | Pinned, clang 11.0.2 |
 
-Flash `dist/moonstone-susfs-<version>-ak3.zip` from the KernelSU manager, a recovery, or a kernel manager.
+`make verify-pins` validates that every SHA in `pins.env` is present, not `UNPINNED` and a full lowercase 40-character commit. After `make fetch`, `make verify-checkouts` checks every checkout under `work/` and confirms that the toolchain reports clang 11.0.2.
 
-The AnyKernel3 package checks for `moonstone` or `stone`, patches the active `boot` slot, and keeps the existing ramdisk.
+See [docs/PINS.md](docs/PINS.md) for the pin format, update procedure and the kernel pin blocker.
+
+## Repository layout
+
+```
+.github/workflows/   build and CI workflows
+anykernel/           AnyKernel3 packaging script
+configs/             ABI baseline and the SUSFS config fragment
+docs/                build, install, rollback, ABI, pins, FAQ, architecture and ADRs
+patches/             SUSFS 5.4.283 port and expected rejects
+pins.env             pinned repositories and commit SHAs
+scripts/             pipeline scripts and shared libraries
+tests/run.sh         config parser and pin tests
+Makefile             stage entry points
+work/                fetched sources and build output, ignored
+dist/                packages and checksums, ignored
+```
 
 ## Rollback
 
-The safe rollback is to switch slots. If the current slot is `a`:
+The fastest rollback is to boot the other slot:
 
 ```
+fastboot getvar current-slot
 fastboot --set-active=b
 fastboot reboot
 ```
 
-The other slot must contain a bootable image. Keep a known-good `boot_a` or `boot_b` image available.
+Use `a` when the current slot is `b`. If neither slot boots, restore a known-good `boot` image for the installed ROM. A boot image change does not wipe data. See [docs/ROLLBACK.md](docs/ROLLBACK.md).
 
 ## ABI gate
 
-The build refuses to publish when any of these differ from `configs/abi-baseline.json`:
+`make gate` refuses to publish an image unless all of these match `configs/abi-baseline.json`:
 
-- kernel release string
-- `linux_banner`
-- `CONFIG_LTO_CLANG`
-- `CONFIG_CFI_CLANG`
-- `CONFIG_MODVERSIONS`
-- `CONFIG_KALLSYMS_ALL`
-- `CONFIG_LOCALVERSION`
+- kernel release string and `linux_banner`
+- `CONFIG_LTO_CLANG`, `CONFIG_CFI_CLANG` and `CONFIG_MODVERSIONS`
+- `CONFIG_KALLSYMS_ALL` and `CONFIG_LOCALVERSION`
+- the pinned kernel SHA
+- `vermagic` from a built module
 
-The gate exists because a kernel that boots but loses Wi-Fi, audio, camera or touch is worse than a kernel that fails the build.
+The vendor modules are built against the stock 5.4.259 QGKI kernel. A rebuilt kernel that changes the release string, LTO/CFI layout or modversions can boot and then lose Wi-Fi, audio, camera or touch. The gate treats that as a failure, not a warning. See [docs/ABI.md](docs/ABI.md).
 
-## What this does not fix
+## What SUSFS does not fix
 
-SUSFS hides mounts and paths at kernel level. It does not change the ROM identity, the crDroid `ro.crdroid.*` properties, the stock `su` and `adbroot` SELinux policy, or the Play Integrity keybox. DEVICE integrity still depends on an approved keybox.
+SUSFS hides mounts and paths at kernel level. It does not change the ROM identity, the crDroid `ro.crdroid.*` properties, the stock `su` and `adbroot` SELinux policy, the unlocked bootloader or the Play Integrity keybox. DEVICE integrity still depends on an approved keybox. Passing a detector is not the same as a certified device.
+
+BakaSU ships SUSFS support in the manager. The kernel still needs the SUSFS kernel patchset and `CONFIG_KSU_SUSFS`.
 
 ## Credits
 
 - crDroid Android for the SM6375 kernel source
-- BakaSU for the KernelSU fork
+- BakaSU for the KernelSU fork with non-GKI and SUSFS support
 - simonpunk for SUSFS
-- osm0sis for AnyKernel3
-- AOSP for the clang prebuilt
+- osm0sis and the AnyKernel3 contributors
+- KernelSU for the upstream root manager
+- AOSP for the clang 6877366 prebuilt
 
 ## License
 
-GPL-2.0. See `LICENSE`.
+The repository is GPL-2.0; see `LICENSE`. BakaSU and SUSFS are GPL-3.0, and AnyKernel3 combines BSD-3-Clause scripts with GPL-3.0 binaries. See [THIRD_PARTY.md](THIRD_PARTY.md) before redistributing a package.

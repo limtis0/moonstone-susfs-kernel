@@ -1,0 +1,45 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+
+      - name: install linters
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y shellcheck jq python3-pip
+          sudo python3 -m pip install yamllint==1.38.0
+          curl -fsSL -o "$RUNNER_TEMP/shfmt" https://github.com/mvdan/sh/releases/download/v3.10.0/shfmt_v3.10.0_linux_amd64
+          printf '%s  %s\n' '1f57a384d59542f8fac5f503da1f3ea44242f46dff969569e80b524d64b71dbc' "$RUNNER_TEMP/shfmt" | sha256sum -c -
+          sudo install -m 0755 "$RUNNER_TEMP/shfmt" /usr/local/bin/shfmt
+
+      - name: lint
+        run: make lint
+
+  test:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+
+      - name: install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y git
+
+      - name: test
+        run: make test

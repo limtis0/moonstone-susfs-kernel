@@ -2,91 +2,121 @@ name: build
 
 on:
   workflow_dispatch:
-    inputs:
-      kernel_ref:
-        description: crDroid kernel ref
-        required: false
-        default: "14.0"
-      bakasu_ref:
-        description: BakaSU ref
-        required: false
-        default: "v4.2.0-rc3"
-      susfs_ref:
-        description: SUSFS ref
-        required: false
-        default: "kernel-5.4"
   push:
     tags:
       - "v*"
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   build:
     runs-on: ubuntu-22.04
     timeout-minutes: 360
+    permissions:
+      contents: read
     env:
-      KERNEL_REF: ${{ inputs.kernel_ref || '14.0' }}
-      BAKASU_REF: ${{ inputs.bakasu_ref || 'v4.2.0-rc3' }}
-      SUSFS_REF: ${{ inputs.susfs_ref || 'kernel-5.4' }}
-      JOBS: "4"
+      JOBS: "2"
       CC: "ccache clang"
       HOSTCC: "ccache gcc"
     steps:
-      - uses: actions/checkout@v4
+      - name: checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+
+      - name: load pins
+        id: pins
+        run: |
+          set -euo pipefail
+          set -a
+          . ./pins.env
+          set +a
+          {
+            printf 'clang_sha=%s\n' "${CLANG_SHA:?CLANG_SHA is not set in pins.env}"
+            printf 'source_hash=%s\n' "$(sha256sum pins.env configs/moonstone_susfs.fragment configs/abi-baseline.json | sha256sum | cut -d' ' -f1)"
+          } >> "$GITHUB_OUTPUT"
 
       - name: install dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y git curl zip unzip jq ccache bc bison flex libssl-dev libelf-dev device-tree-compiler cpio rsync xz-utils zstd kmod
 
+      - name: verify pins
+        run: make verify-pins
+
       - name: cache toolchain
-        uses: actions/cache@v4
+        uses: actions/cache@1bd1e32a3bdc45362d1e726936510720a7c30a57
         with:
           path: work/toolchain
-          key: clang-6877366-11.0
+          key: clang-${{ steps.pins.outputs.clang_sha }}
 
       - name: cache ccache
-        uses: actions/cache@v4
+        uses: actions/cache@1bd1e32a3bdc45362d1e726936510720a7c30a57
         with:
           path: work/ccache
-          key: ccache-${{ github.run_id }}
-          restore-keys: ccache-
+          key: ccache-${{ steps.pins.outputs.source_hash }}
+          restore-keys: |
+            ccache-
 
       - name: fetch
-        run: ./scripts/fetch.sh
+        run: make fetch
+
+      - name: verify checkouts
+        run: make verify-checkouts
 
       - name: integrate
-        run: ./scripts/integrate.sh
+        run: make integrate
 
       - name: build
-        run: ./scripts/build.sh
+        run: make build
 
-      - name: abi gate
-        run: ./scripts/abi-gate.sh
+      - name: gate
+        run: make gate
 
       - name: package
         env:
-          VERSION: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || '' }}
-        run: ./scripts/package-ak3.sh
+          VERSION: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}
+        run: make package
 
-      - name: upload
-        uses: actions/upload-artifact@v4
+      - name: stage artifact
+        run: |
+          mkdir -p artifact
+          cp work/out/arch/arm64/boot/Image artifact/Image
+          cp work/out/.config artifact/.config
+          cp dist/*.zip artifact/
+          cp dist/build-info.json artifact/
+          cp dist/sha256sums.txt artifact/
+
+      - name: upload artifact
+        uses: actions/upload-artifact@b4b15b8c7c6ac21ea08fcf65892d2ee8f75cf882
         with:
-          name: moonstone-susfs
-          path: |
-            work/out/arch/arm64/boot/Image
-            work/out/.config
-            dist/*.zip
-            dist/*.json
-            dist/sha256sums.txt
+          name: moonstone-susfs-${{ github.run_id }}
+          path: artifact/
+          if-no-files-found: error
+          include-hidden-files: true
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - name: download artifact
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: moonstone-susfs-${{ github.run_id }}
+          path: release
 
       - name: release
-        if: startsWith(github.ref, 'refs/tags/')
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@7b4da11513bf3f43f9999e90eabced41ab8bb048
         with:
           files: |
-            dist/*.zip
-            dist/*.json
-            dist/sha256sums.txt
+            release/*.zip
+            release/*.json
+            release/sha256sums.txt
+          generate_release_notes: true

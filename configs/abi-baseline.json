@@ -1,11 +1,16 @@
 {
   "kernel_release": "5.4.259-qgki-g3ad529ef5970",
+  "kernel_sha": "UNPINNED",
   "vermagic": "5.4.259-qgki-g3ad529ef5970 SMP preempt mod_unload modversions aarch64",
   "required_config": {
     "CONFIG_LTO_CLANG": "y",
     "CONFIG_CFI_CLANG": "y",
+    "CONFIG_CFI_CLANG_SHADOW": "y",
     "CONFIG_MODVERSIONS": "y",
+    "CONFIG_MODULE_UNLOAD": "y",
+    "CONFIG_PREEMPT": "y",
     "CONFIG_KALLSYMS_ALL": "y",
-    "CONFIG_LOCALVERSION": "\"-qgki\""
+    "CONFIG_LOCALVERSION": "\"-qgki\"",
+    "CONFIG_LOCALVERSION_AUTO": "y"
   }
 }
