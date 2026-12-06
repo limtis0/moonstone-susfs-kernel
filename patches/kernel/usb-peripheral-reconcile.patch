@@ -1,5 +1,5 @@
 diff --git a/drivers/usb/dwc3/dwc3-msm.c b/drivers/usb/dwc3/dwc3-msm.c
-index 79f3f9474..f3db09fb0 100644
+index 79f3f9474..606ceba89 100644
 --- a/drivers/usb/dwc3/dwc3-msm.c
 +++ b/drivers/usb/dwc3/dwc3-msm.c
 @@ -504,6 +504,7 @@ struct dwc3_msm {
@@ -14,8 +14,8 @@ index 79f3f9474..f3db09fb0 100644
  	int pm_qos_latency;
  	struct pm_qos_request pm_qos_req_dma;
  	struct delayed_work perf_vote_work;
-+	struct delayed_work data_recover;
-+	int recover_tries;
++	struct delayed_work peripheral_recover;
++	int recover_phase;
 +	int last_usb_online;
  	struct delayed_work sdp_check;
  	struct mutex suspend_resume_mutex;
@@ -51,7 +51,7 @@ index 79f3f9474..f3db09fb0 100644
  		return NOTIFY_DONE;
  	}
  
-@@ -4144,6 +4153,113 @@ static int dwc3_msm_vbus_notifier(struct notifier_block *nb,
+@@ -4144,6 +4153,128 @@ static int dwc3_msm_vbus_notifier(struct notifier_block *nb,
  	return NOTIFY_DONE;
  }
  
@@ -78,9 +78,7 @@ index 79f3f9474..f3db09fb0 100644
 +	}
 +}
 +
-+#define DWC3_MSM_DATA_RECOVER_DELAY_MS 2000
-+#define DWC3_MSM_DATA_RECOVER_RETRY_MS 3000
-+#define DWC3_MSM_DATA_RECOVER_TRIES 10
++#define DWC3_MSM_PERIPHERAL_RECOVER_DELAY_MS 2000
 +
 +static bool dwc3_msm_extcon_cable_present(struct dwc3_msm *mdwc)
 +{
@@ -102,30 +100,47 @@ index 79f3f9474..f3db09fb0 100644
 +	return false;
 +}
 +
-+static void dwc3_msm_data_recover_work(struct work_struct *work)
++static bool dwc3_msm_peripheral_needs_recovery(struct dwc3_msm *mdwc)
 +{
-+	struct dwc3_msm *mdwc = container_of(work, struct dwc3_msm,
-+					     data_recover.work);
 +	struct dwc3 *dwc = mdwc->dwc3 ? platform_get_drvdata(mdwc->dwc3) : NULL;
 +
-+	if ((dwc && dwc->gadget.state >= USB_STATE_DEFAULT) ||
-+	    !dwc3_msm_extcon_cable_present(mdwc)) {
-+		mdwc->recover_tries = 0;
-+		return;
-+	}
++	if (!dwc3_msm_extcon_cable_present(mdwc))
++		return false;
++	if (dwc && dwc->gadget.state != USB_STATE_NOTATTACHED)
++		return false;
 +
++	return true;
++}
++
++static void dwc3_msm_peripheral_reset_link(struct dwc3_msm *mdwc)
++{
 +	mdwc->vbus_active = false;
 +	mdwc->id_state = DWC3_ID_FLOAT;
 +	dwc3_ext_event_notify(mdwc);
 +	msleep(200);
 +	dwc3_msm_extcon_replay(mdwc);
++	mdwc->recover_phase = 0;
++}
 +
-+	if (++mdwc->recover_tries < DWC3_MSM_DATA_RECOVER_TRIES) {
-+		schedule_delayed_work(&mdwc->data_recover,
-+				      msecs_to_jiffies(DWC3_MSM_DATA_RECOVER_RETRY_MS));
-+	} else {
-+		mdwc->recover_tries = 0;
++static void dwc3_msm_peripheral_recover_work(struct work_struct *work)
++{
++	struct dwc3_msm *mdwc = container_of(work, struct dwc3_msm,
++					     peripheral_recover.work);
++
++	if (!dwc3_msm_peripheral_needs_recovery(mdwc)) {
++		mdwc->recover_phase = 0;
++		return;
 +	}
++
++	if (mdwc->recover_phase == 0) {
++		mdwc->recover_phase = 1;
++		dwc3_msm_extcon_replay(mdwc);
++		schedule_delayed_work(&mdwc->peripheral_recover,
++				      msecs_to_jiffies(DWC3_MSM_PERIPHERAL_RECOVER_DELAY_MS));
++		return;
++	}
++
++	dwc3_msm_peripheral_reset_link(mdwc);
 +}
 +
 +static int dwc3_msm_usb_psy_notifier(struct notifier_block *nb,
@@ -156,8 +171,8 @@ index 79f3f9474..f3db09fb0 100644
 +			return NOTIFY_OK;
 +	}
 +
-+	mdwc->recover_tries = 0;
-+	schedule_delayed_work(&mdwc->data_recover, msecs_to_jiffies(500));
++	mdwc->recover_phase = 0;
++	schedule_delayed_work(&mdwc->peripheral_recover, msecs_to_jiffies(500));
 +
 +	return NOTIFY_OK;
 +}
@@ -165,12 +180,13 @@ index 79f3f9474..f3db09fb0 100644
  static int dwc3_msm_extcon_register(struct dwc3_msm *mdwc)
  {
  	struct device_node *node = mdwc->dev->of_node;
-@@ -4205,6 +4321,12 @@ static int dwc3_msm_extcon_register(struct dwc3_msm *mdwc)
+@@ -4205,6 +4336,13 @@ static int dwc3_msm_extcon_register(struct dwc3_msm *mdwc)
  		return -ENODEV;
  	}
  
-+	INIT_DELAYED_WORK(&mdwc->data_recover, dwc3_msm_data_recover_work);
-+	schedule_delayed_work(&mdwc->data_recover, msecs_to_jiffies(3000));
++	INIT_DELAYED_WORK(&mdwc->peripheral_recover,
++			  dwc3_msm_peripheral_recover_work);
++	schedule_delayed_work(&mdwc->peripheral_recover, msecs_to_jiffies(3000));
 +	mdwc->last_usb_online = -1;
 +	mdwc->usb_psy_nb.notifier_call = dwc3_msm_usb_psy_notifier;
 +	power_supply_reg_notifier(&mdwc->usb_psy_nb);
@@ -178,29 +194,29 @@ index 79f3f9474..f3db09fb0 100644
  	return 0;
  }
  
-@@ -4699,7 +4821,11 @@ static ssize_t usb_data_enabled_store(struct device *dev,
+@@ -4699,7 +4837,11 @@ static ssize_t usb_data_enabled_store(struct device *dev,
  	if (kstrtobool(buf, &mdwc->usb_data_enabled))
  		return -EINVAL;
  
 -	if (!mdwc->usb_data_enabled) {
 +	if (mdwc->usb_data_enabled) {
-+		mdwc->recover_tries = 0;
-+		schedule_delayed_work(&mdwc->data_recover,
-+				      msecs_to_jiffies(DWC3_MSM_DATA_RECOVER_DELAY_MS));
++		mdwc->recover_phase = 0;
++		schedule_delayed_work(&mdwc->peripheral_recover,
++				      msecs_to_jiffies(DWC3_MSM_PERIPHERAL_RECOVER_DELAY_MS));
 +	} else {
  		mdwc->vbus_active = false;
  		mdwc->id_state = DWC3_ID_FLOAT;
  		dwc3_ext_event_notify(mdwc);
-@@ -5166,6 +5292,8 @@ static int dwc3_msm_remove(struct platform_device *pdev)
+@@ -5166,6 +5308,8 @@ static int dwc3_msm_remove(struct platform_device *pdev)
  	device_remove_file(&pdev->dev, &dev_attr_speed);
  	device_remove_file(&pdev->dev, &dev_attr_bus_vote);
  	device_remove_file(&pdev->dev, &dev_attr_usb_data_enabled);
-+	cancel_delayed_work_sync(&mdwc->data_recover);
++	cancel_delayed_work_sync(&mdwc->peripheral_recover);
 +	power_supply_unreg_notifier(&mdwc->usb_psy_nb);
  
  	if (mdwc->dpdm_nb.notifier_call) {
  		regulator_unregister_notifier(mdwc->dpdm_reg, &mdwc->dpdm_nb);
-@@ -5817,11 +5945,11 @@ static void dwc3_otg_sm_work(struct work_struct *w)
+@@ -5817,11 +5961,11 @@ static void dwc3_otg_sm_work(struct work_struct *w)
  			break;
  		}
  
@@ -214,13 +230,13 @@ index 79f3f9474..f3db09fb0 100644
  			dev_dbg(mdwc->dev, "b_sess_vld\n");
  			if (get_chg_type(mdwc) == QTI_POWER_SUPPLY_TYPE_USB_FLOAT)
  				queue_delayed_work(mdwc->dwc3_wq,
-@@ -6000,6 +6128,11 @@ static int dwc3_msm_pm_resume(struct device *dev)
+@@ -6000,6 +6144,11 @@ static int dwc3_msm_pm_resume(struct device *dev)
  
  	atomic_set(&mdwc->pm_suspended, 0);
  
 +	if (mdwc->dwc3) {
-+		mdwc->recover_tries = 0;
-+		schedule_delayed_work(&mdwc->data_recover, msecs_to_jiffies(1000));
++		mdwc->recover_phase = 0;
++		schedule_delayed_work(&mdwc->peripheral_recover, msecs_to_jiffies(1000));
 +	}
 +
  	if (atomic_read(&dwc->in_lpm) &&

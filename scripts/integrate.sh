@@ -56,7 +56,7 @@ link_kernelsu_driver() {
 add_kernelsu_makefile_entry() {
     local makefile="$KERNEL_DIR/drivers/Makefile"
     grep -q 'kernelsu/' "$makefile" && return 0
-    printf '\nobj-$(CONFIG_KSU) += kernelsu/\n' >>"$makefile"
+    printf "\nobj-\$(CONFIG_KSU) += kernelsu/\n" >>"$makefile"
 }
 
 add_kernelsu_kconfig_source() {
@@ -108,12 +108,12 @@ assert_susfs_sources() {
         die "susfs.h is not 2.4.0"
     grep -q 'susfs_add_sus_map' "$KERNEL_DIR/fs/susfs.c" ||
         die "susfs.c lacks the sus_map command"
-    grep -q 'obj-$(CONFIG_KSU_SUSFS) += susfs.o' "$KERNEL_DIR/fs/Makefile" ||
+    grep -q "obj-\$(CONFIG_KSU_SUSFS) += susfs.o" "$KERNEL_DIR/fs/Makefile" ||
         die "fs/Makefile lacks the susfs object rule"
 }
 
 assert_ksu_wiring() {
-    grep -q 'obj-$(CONFIG_KSU) += kernelsu/' "$KERNEL_DIR/drivers/Makefile" ||
+    grep -q "obj-\$(CONFIG_KSU) += kernelsu/" "$KERNEL_DIR/drivers/Makefile" ||
         die "drivers/Makefile lacks the kernelsu object"
     grep -q 'source "drivers/kernelsu/Kconfig"' "$KERNEL_DIR/drivers/Kconfig" ||
         die "drivers/Kconfig lacks the kernelsu source line"

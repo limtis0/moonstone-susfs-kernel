@@ -20,7 +20,7 @@ restore_missing_paths() {
 }
 
 tree_manifest_is_incomplete() {
-    missing_manifest_paths | grep -q .
+    [ -n "$(missing_manifest_paths)" ]
 }
 
 report_missing_susfs_functions() {

@@ -11,11 +11,15 @@ BACKPORT_DIR="${BACKPORT_DIR:-$ROOT_DIR/work/susfs-backport}"
 DESTINATION="${1:-$ROOT_DIR/work/assembled}"
 
 require_kernel_checkout() {
-    [ -d "$KERNEL_DIR/.git" ] || { echo "missing kernel repo: $KERNEL_DIR" >&2; exit 1; }
+    [ -d "$KERNEL_DIR/.git" ] || {
+        echo "missing kernel repo: $KERNEL_DIR" >&2; exit 1
+    }
 }
 
 require_backport_tree() {
-    [ -f "$BACKPORT_DIR/scripts/apply.sh" ] || { echo "missing backport: $BACKPORT_DIR" >&2; exit 1; }
+    [ -f "$BACKPORT_DIR/scripts/apply.sh" ] || {
+        echo "missing backport: $BACKPORT_DIR" >&2; exit 1
+    }
 }
 
 export_kernel_tree() {

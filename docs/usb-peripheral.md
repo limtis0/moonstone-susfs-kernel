@@ -26,9 +26,10 @@ disabled.
   gate suppresses only the gadget side effects.
 - `dwc3_otg_sm_work()` leaves `DRD_STATE_IDLE` only when `usb_data_enabled` is
   set, so the cable stays latched until data is enabled.
-- Enabling data replays the extcon state, runs the state machine, and schedules
-  a bounded recovery: every 3 s, at most 10 attempts, stopping as soon as the
-  gadget reaches `USB_STATE_DEFAULT`.
+- When data is enabled, or the cable/PD state changes, the driver runs one
+  non-destructive replay. Only if the UDC is still not attached two seconds
+  later does it perform a single reset (disconnect, pause, replay) and stop.
+  There is no periodic retry and no teardown of a working link.
 - The driver now also listens to the charger's `usb` power supply, which is the
   event that actually fires on plug (`usb online = 1`). Previously only the
   extcon notifier carried that information, and the event was lost before it
