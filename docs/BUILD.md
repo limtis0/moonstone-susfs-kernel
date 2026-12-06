@@ -74,6 +74,17 @@ Compares the result with `configs/abi-baseline.json`. A failure stops the pipeli
 
 Produces `dist/moonstone-susfs-<version>-ak3.zip`, `dist/build-info.json` and `dist/sha256sums.txt`.
 
+### boot image
+
+`make package` produces a flashable zip. For a direct fastboot flash of slot `a`:
+
+```
+TEMPLATE=work/boot-a-template.img ./scripts/package-boot.sh work/out-mono/Image work/out-mono/boot-b1.img
+fastboot flash boot_a work/out-mono/boot-b1.img
+```
+
+`scripts/package-boot.sh` keeps the template header and ramdisk and replaces only the kernel. It first proves it can reproduce the template byte for byte, and stops if it cannot. The template is the stock slot `b` boot image from the APatch backup; any boot image with header version 3 and a 4096-byte page size works as long as its ramdisk matches the installed ROM.
+
 ## Memory and jobs
 
 The kernel uses full LTO and CFI. Linking is the memory peak, and `JOBS=4` on a 16 GB host commonly ends in an OOM kill. The Makefile defaults to `JOBS=2`, and the CI workflow sets the same. Lower it to 1 on a small host; do not raise it without enough RAM.

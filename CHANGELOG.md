@@ -15,6 +15,7 @@ All notable changes to this project are recorded here. The format follows Keep a
 - ABI gate for kernel release, `linux_banner`, required config, kernel SHA and module vermagic.
 - Vendor module CRC gate using 1,485 symbols from 39 stock QGKI modules.
 - AnyKernel3 packaging with `build-info.json` and SHA-256 checksums.
+- `scripts/package-boot.sh` for a fastboot boot image, with a byte-exact template round-trip check.
 - Build and CI workflows with SHA-pinned actions, toolchain and ccache caches, and a tag-only release job.
 - Tests for the config parser and pin mismatch handling.
 - Documentation for build, install, rollback, ABI, pins, architecture and decisions.
