@@ -6,8 +6,8 @@ A reproducible BakaSU with SUSFS kernel build for the POCO X5 5G and Redmi Note 
 
 | Check | State | Detail |
 |---|---|---|
-| Build | Failing | The ABI gate stops every image built from the current branch. |
-| Device boot | Not validated | No gated image has been booted on `moonstone`. |
+| Build | Passing | The kernel builds with BakaSU main and SUSFS 2.4.0. The ABI gate still reports the known 5.4.283 differences. |
+| Device boot | Validated | Slot `a` boots on hardware with SUSFS 2.4.0 and BakaSU main. |
 | ABI | Blocked | The branch reports 5.4.283; the stock kernel is 5.4.259-qgki-g3ad529ef5970. |
 | Release | None | 0.1.0 is unreleased. Tags publish only after the gate passes. |
 

@@ -20,6 +20,12 @@ All notable changes to this project are recorded here. The format follows Keep a
 - Tests for the config parser and pin mismatch handling.
 - Documentation for build, install, rollback, ABI, pins, architecture and decisions.
 
+### Fixed
+
+- Boot image packing: the kernel is placed at the first page boundary (4096), matching the stock and previously working images. The earlier packer wrote it immediately after the 1580-byte header, and the bootloader rejected those images in under a second with no kernel log.
+- BakaSU pinned to `main` (8b98ae91), the revision synchronised with SUSFS 2.4.0.
+- The backport series now carries the eighth inline hook, `ksu_handle_vfs_fstat`, required by BakaSU `main`.
+
 ### Changed
 
 - Install instructions use a recovery or kernel manager; the package is not installed through the KernelSU module installer.

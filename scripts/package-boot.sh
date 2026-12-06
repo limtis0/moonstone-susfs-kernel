@@ -19,7 +19,7 @@ import sys
 
 data = open(sys.argv[1], "rb").read()
 size = struct.unpack_from("<I", data, 8)[0]
-open(sys.argv[2], "wb").write(data[1580:1580 + size])
+open(sys.argv[2], "wb").write(data[4096:4096 + size])
 PY
 }
 

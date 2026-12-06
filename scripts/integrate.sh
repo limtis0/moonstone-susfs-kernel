@@ -18,6 +18,7 @@ SUSFS_HOOK_SITES=(
     "fs/open.c:ksu_handle_faccessat"
     "fs/read_write.c:ksu_handle_sys_read"
     "fs/stat.c:ksu_handle_stat"
+    "fs/stat.c:ksu_handle_vfs_fstat"
     "kernel/reboot.c:ksu_handle_sys_reboot"
     "drivers/input/input.c:ksu_handle_input_handle_event"
 )
