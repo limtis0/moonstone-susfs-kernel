@@ -1,4 +1,4 @@
-# USB peripheral recovery
+# USB peripheral enumeration
 
 ## Symptom
 
@@ -29,6 +29,11 @@ disabled.
 - Enabling data replays the extcon state, runs the state machine, and schedules
   a bounded recovery: every 3 s, at most 10 attempts, stopping as soon as the
   gadget reaches `USB_STATE_DEFAULT`.
+- The driver now also listens to the charger's `usb` power supply, which is the
+  event that actually fires on plug (`usb online = 1`). Previously only the
+  extcon notifier carried that information, and the event was lost before it
+  reached the glue driver; the power-supply path schedules the recovery 500 ms
+  after the change, so the extcon state has settled by the time it replays.
 
 The former `HACK(coldboot-usb)` one-shot 20 s timer is gone; recovery is
 event-driven and works the same at boot and during use.

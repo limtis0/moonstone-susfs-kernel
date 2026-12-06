@@ -60,7 +60,7 @@ Runs `scripts/verify-pins.sh` after `fetch`. It compares every `work/*` `HEAD` w
 
 ### integrate
 
-Assembles the kernel-side SUSFS from the pinned `limtis0/susfs-240-qgki54` backport: it resets `work/kernel` to the pinned commit, clones BakaSU at `BAKASU_SHA`, wires `drivers/kernelsu` and its Kconfig/Makefile entries, applies this device's `patches/kernel/usb-cable-latch.patch`, runs the backport series and checks the result. The wiring is done here rather than by BakaSU `kernel/setup.sh` because that script is not portable to macOS hosts. The stage ends by confirming SUSFS 2.4.0 sources, the `fs/susfs.o` build rule, the KernelSU wiring and the eight hook sites. Any patch reject stops the build.
+Assembles the kernel-side SUSFS from the pinned `limtis0/susfs-240-qgki54` backport: it resets `work/kernel` to the pinned commit, clones BakaSU at `BAKASU_SHA`, wires `drivers/kernelsu` and its Kconfig/Makefile entries, applies this device's `patches/kernel/usb-peripheral-reconcile.patch`, runs the backport series and checks the result. The wiring is done here rather than by BakaSU `kernel/setup.sh` because that script is not portable to macOS hosts. The stage ends by confirming SUSFS 2.4.0 sources, the `fs/susfs.o` build rule, the KernelSU wiring and the eight hook sites. Any patch reject stops the build.
 
 ### build
 

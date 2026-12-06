@@ -9,7 +9,7 @@ WORK_DIR="${WORK_DIR:-$ROOT_DIR/work}"
 KERNEL_DIR="$WORK_DIR/kernel"
 BAKASU_DIR="$WORK_DIR/bakasu"
 BACKPORT_DIR="${BACKPORT_DIR:-$WORK_DIR/susfs-backport}"
-USB_RECOVER_PATCH="$ROOT_DIR/patches/kernel/usb-cable-latch.patch"
+USB_RECOVER_PATCH="$ROOT_DIR/patches/kernel/usb-peripheral-reconcile.patch"
 PINS="$ROOT_DIR/pins.env"
 
 SUSFS_HOOK_SITES=(
