@@ -66,7 +66,7 @@ package ────> dist/moonstone-susfs-<version>-ak3.zip
 `scripts/integrate.sh` performs the kernel-side changes:
 
 1. Resets `work/kernel` to the pinned commit and removes untracked files, so the result never depends on an earlier run.
-2. Applies `patches/kernel/usb-coldboot-hack.patch`.
+2. Applies `patches/kernel/usb-cable-latch.patch`, the driver fix for USB peripheral enumeration.
 3. Clones BakaSU at `BAKASU_SHA` into `KernelSU/` and wires `drivers/kernelsu`, `drivers/Makefile` and `drivers/Kconfig` itself; BakaSU `kernel/setup.sh` is not used because its `sed`, `grep -P` and `realpath --` calls fail on a macOS host.
 4. Runs the pinned `limtis0/susfs-240-qgki54` series through its `scripts/apply.sh`, which applies the SUSFS 2.4.0 kernel patches and copies `fs/susfs.c`, `include/linux/susfs.h` and `include/linux/susfs_def.h`.
 5. Stops on any patch reject.

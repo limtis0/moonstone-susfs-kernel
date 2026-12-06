@@ -24,6 +24,7 @@ All notable changes to this project are recorded here. The format follows Keep a
 
 - Boot image packing: the kernel is placed at the first page boundary (4096), matching the stock and previously working images. The earlier packer wrote it immediately after the 1580-byte header, and the bootloader rejected those images in under a second with no kernel log.
 - BakaSU pinned to `main` (8b98ae91), the revision synchronised with SUSFS 2.4.0.
+- USB peripheral recovery replaces the one-shot `HACK(coldboot-usb)` timer. Cable events are no longer discarded while `usb_data_enabled` is off, and a bounded replay runs after the HAL enables data, so enumeration works at boot and during use.
 - The backport series now carries the eighth inline hook, `ksu_handle_vfs_fstat`, required by BakaSU `main`.
 
 ### Changed

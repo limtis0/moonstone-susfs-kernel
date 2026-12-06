@@ -9,7 +9,7 @@ WORK_DIR="${WORK_DIR:-$ROOT_DIR/work}"
 KERNEL_DIR="$WORK_DIR/kernel"
 BAKASU_DIR="$WORK_DIR/bakasu"
 BACKPORT_DIR="${BACKPORT_DIR:-$WORK_DIR/susfs-backport}"
-USB_HACK_PATCH="$ROOT_DIR/patches/kernel/usb-coldboot-hack.patch"
+USB_RECOVER_PATCH="$ROOT_DIR/patches/kernel/usb-cable-latch.patch"
 PINS="$ROOT_DIR/pins.env"
 
 SUSFS_HOOK_SITES=(
@@ -34,7 +34,7 @@ require_integration_inputs() {
     require_command patch
     require_directory "$KERNEL_DIR"
     require_directory "$BAKASU_DIR"
-    require_file "$USB_HACK_PATCH"
+    require_file "$USB_RECOVER_PATCH"
 }
 
 reset_kernel_tree() {
@@ -76,8 +76,8 @@ wire_kernelsu_driver() {
     add_kernelsu_kconfig_source
 }
 
-apply_usb_hack() {
-    (cd "$KERNEL_DIR" && patch --batch --forward -p1 <"$USB_HACK_PATCH" >/dev/null)
+apply_usb_recover() {
+    (cd "$KERNEL_DIR" && patch --batch --forward -p1 <"$USB_RECOVER_PATCH" >/dev/null)
 }
 
 ensure_backport_checkout() {
@@ -137,7 +137,7 @@ main() {
     reset_kernel_tree
     install_kernelsu_tree
     wire_kernelsu_driver
-    apply_usb_hack
+    apply_usb_recover
     apply_backport_series
     assert_no_rejects
     assert_susfs_sources
