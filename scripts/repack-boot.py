@@ -9,6 +9,8 @@ PAGE_SIZE = 4096
 KERNEL_SIZE_OFFSET = 8
 HEADER_SIZE_OFFSET = 20
 HEADER_VERSION_OFFSET = 40
+CMDLINE_OFFSET = 44
+CMDLINE_SIZE = 1536
 
 
 def read_image(path):
@@ -44,11 +46,16 @@ def ramdisk_offset(header):
     return header[1] + header[0] + page_padding(header[0])
 
 
-def repack(template, kernel):
+def repack(template, kernel, cmdline=None):
     header = boot_header(template)
     ramdisk_and_trailer = template[ramdisk_offset(header):]
     new_header = bytearray(template[:kernel_offset(header)])
     struct.pack_into("<I", new_header, KERNEL_SIZE_OFFSET, len(kernel))
+    if cmdline is not None:
+        encoded = cmdline.encode()
+        if len(encoded) >= CMDLINE_SIZE:
+            sys.exit("cmdline is longer than %d bytes" % (CMDLINE_SIZE - 1))
+        new_header[CMDLINE_OFFSET:CMDLINE_OFFSET + CMDLINE_SIZE] = encoded + b"\0" * (CMDLINE_SIZE - len(encoded))
     return b"".join([
         bytes(new_header),
         kernel,
@@ -62,8 +69,9 @@ def main():
     parser.add_argument("--template", required=True)
     parser.add_argument("--kernel", required=True)
     parser.add_argument("--out", required=True)
+    parser.add_argument("--cmdline")
     arguments = parser.parse_args()
-    image = repack(read_image(arguments.template), read_image(arguments.kernel))
+    image = repack(read_image(arguments.template), read_image(arguments.kernel), arguments.cmdline)
     write_image(arguments.out, image)
     print("%s: %d bytes" % (arguments.out, len(image)))
 
