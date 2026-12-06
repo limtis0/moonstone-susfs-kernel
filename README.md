@@ -16,7 +16,7 @@ The pipeline, pin verification, ABI gate and packaging are in place. The missing
 ## Current blockers
 
 1. `pins.env` records the head of crDroid `14.0`, which reports Linux 5.4.283, and `configs/abi-baseline.json` still has `kernel_sha` set to `UNPINNED`. The stock device runs 5.4.259-qgki-g3ad529ef5970, so the release string and module ABI do not match.
-2. `patches/susfs-5.4.283-port.patch` keeps SUSFS applying on the current branch. It does not make the ABI match 5.4.259; it has to be re-checked once the kernel pin moves.
+2. SUSFS comes from the separate `limtis0/susfs-240-qgki54` backport, pinned by SHA in `pins.env`. It carries SUSFS 2.4.0 for 5.4, the KernelSU hook sites and this device's USB cold-boot hack. It does not make the ABI match 5.4.259; it has to be re-checked once the kernel pin moves.
 3. No gated image has been booted on the device. Wi-Fi, audio, camera, touch, calls and mobile data are unverified.
 4. No release artifact exists. The release job is wired but has never run with a green gate.
 

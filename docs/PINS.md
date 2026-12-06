@@ -56,7 +56,7 @@ Once the commit is known:
 2. Keep `kernel_release` and `vermagic` at the stock values.
 3. Remove the stale `work/kernel` checkout so `fetch` clones the pinned commit. `make clean` removes `work/` and `dist/`.
 4. Run `make verify-pins`, `make fetch`, `make verify-checkouts`, `make integrate`, `make build` and `make gate`.
-5. Re-check `patches/susfs-5.4.283-port.patch`; the port was written against 5.4.283 and may need a rebase for 5.4.259.
+5. Re-run `make integrate`; the SUSFS series lives in `limtis0/susfs-240-qgki54` and is tested against the new tree by that repository's `tests/smoke.sh`. Raise `SUSFS_BACKPORT_SHA` if the series changes.
 6. Only then cut a `v*` tag.
 
 Do not weaken the baseline to make the gate pass. A green gate against the wrong ABI is worse than a red gate.

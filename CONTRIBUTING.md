@@ -32,11 +32,11 @@ make test
 
 ## Changing the kernel integration
 
-The integration lives in `scripts/integrate.sh` and `patches/`. A patch that rejects outside `patches/expected-rejects.txt` stops the build by design. When a reject is legitimate:
+The integration lives in `scripts/integrate.sh` and `patches/kernel/`. The SUSFS kernel series itself lives in `limtis0/susfs-240-qgki54` and is consumed by pinned SHA. Any patch reject stops the build by design. When a reject is legitimate:
 
-1. Add it to the expected list.
-2. Add or update the port patch.
-3. Add a check that the resulting call sites exist.
+1. Fix it in the backport repository, not here.
+2. Raise `SUSFS_BACKPORT_SHA` in `pins.env` in the same change.
+3. If the reject is device-specific, add a patch under `patches/kernel/` and a check that the resulting call sites exist.
 4. Rebuild and run `make gate`.
 
 ## Changing configuration

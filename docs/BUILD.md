@@ -60,7 +60,7 @@ Runs `scripts/verify-pins.sh` after `fetch`. It compares every `work/*` `HEAD` w
 
 ### integrate
 
-Runs BakaSU `kernel/setup.sh` with the pinned SHA, copies the SUSFS kernel sources, applies `50_add_susfs_in_kernel-5.4.patch`, checks the expected rejects and applies `patches/susfs-5.4.283-port.patch`. The stage ends by checking `fs/susfs.c`, `include/linux/susfs.h` and the ported call sites.
+Runs BakaSU `kernel/setup.sh` with the pinned SHA, then assembles the kernel-side SUSFS from the pinned `limtis0/susfs-240-qgki54` backport: it resets `work/kernel` to the pinned commit, applies this device's `patches/kernel/usb-coldboot-hack.patch`, runs the backport series and checks the result. The stage ends by confirming SUSFS 2.4.0 sources, the `fs/susfs.o` build rule and the seven KernelSU hook sites. Any patch reject stops the build.
 
 ### build
 
@@ -94,9 +94,9 @@ CC="ccache clang" HOSTCC="ccache gcc" make build
 
 ## Patch conflicts
 
-The kernel-side `50_add_susfs_in_kernel-5.4.patch` targets 5.4.283 on the current branch. Rejects are allowed only when they match `patches/expected-rejects.txt`; `patches/susfs-5.4.283-port.patch` resolves those four files. Any other reject stops the build.
+The kernel-side SUSFS series is maintained in `limtis0/susfs-240-qgki54`, not in this repository. It is generated against 5.4.283 on the current branch; a different kernel pin means running its `tests/smoke.sh` against the new tree and rebasing the series there. Any reject inside `make integrate` stops the build.
 
-When the kernel pin moves to 5.4.259, re-test the patch. If the port no longer applies, rebase it against the pinned kernel and update the expected rejects in the same change.
+When the kernel pin moves to 5.4.259, re-test the series. If a hunk no longer applies, rebase it in the backport repository, raise its pin in `pins.env`, and re-run `make integrate`.
 
 BakaSU's KernelSU tree is installed by its own `setup.sh`; the separate SUSFS KernelSU patch is not applied here because BakaSU already carries SUSFS support.
 

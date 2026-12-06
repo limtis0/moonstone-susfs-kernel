@@ -9,6 +9,9 @@ All notable changes to this project are recorded here. The format follows Keep a
 - Pinned-source pipeline driven by `pins.env` and full commit SHAs.
 - BakaSU integration for the 5.4 non-GKI SM6375 kernel.
 - SUSFS `kernel-5.4` integration with the `susfs-5.4.283-port.patch` port.
+- SUSFS 2.4.0 for 5.4, consumed from the pinned `limtis0/susfs-240-qgki54` backport: core 2.4.0, the seven KernelSU hook sites and this device's USB cold-boot hack.
+- `ksu_susfs` 2.4.0 userspace CLI, built reproducibly as a static arm64 binary.
+- SELinux hide and AVC log spoofing assessment, with an uncompiled draft patch.
 - ABI gate for kernel release, `linux_banner`, required config, kernel SHA and module vermagic.
 - Vendor module CRC gate using 1,485 symbols from 39 stock QGKI modules.
 - AnyKernel3 packaging with `build-info.json` and SHA-256 checksums.

@@ -65,12 +65,12 @@ package ────> dist/moonstone-susfs-<version>-ak3.zip
 
 `scripts/integrate.sh` performs the kernel-side changes:
 
-1. Runs BakaSU `kernel/setup.sh` with `BAKASU_SHA`, which installs the KernelSU tree into the kernel source.
-2. Copies the SUSFS `kernel_patches/fs` and `include/linux` sources into the kernel tree.
-3. Applies `50_add_susfs_in_kernel-5.4.patch`.
-4. Compares rejects with `patches/expected-rejects.txt`; unexpected rejects stop the build.
-5. Applies `patches/susfs-5.4.283-port.patch` to resolve the known rejects.
-6. Checks that `fs/susfs.c`, `include/linux/susfs.h` and the three ported call sites exist.
+1. Resets `work/kernel` to the pinned commit and removes untracked files, so the result never depends on an earlier run.
+2. Applies `patches/kernel/usb-coldboot-hack.patch`.
+3. Runs BakaSU `kernel/setup.sh` with `BAKASU_SHA`, which installs the KernelSU tree into the kernel source.
+4. Runs the pinned `limtis0/susfs-240-qgki54` series through its `scripts/apply.sh`, which applies the SUSFS 2.4.0 kernel patches and copies `fs/susfs.c`, `include/linux/susfs.h` and `include/linux/susfs_def.h`.
+5. Stops on any patch reject.
+6. Checks that the sources report SUSFS 2.4.0, that `fs/Makefile` builds `susfs.o`, and that all seven KernelSU hook sites exist.
 
 BakaSU has SUSFS support in the manager, but the kernel still needs these patches and `CONFIG_KSU_SUSFS`.
 

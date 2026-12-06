@@ -8,144 +8,140 @@ ROOT_DIR="$(repository_root)"
 WORK_DIR="${WORK_DIR:-$ROOT_DIR/work}"
 KERNEL_DIR="$WORK_DIR/kernel"
 BAKASU_DIR="$WORK_DIR/bakasu"
-SUSFS_DIR="$WORK_DIR/susfs"
-EXPECTED_REJECTS_FILE="$ROOT_DIR/patches/expected-rejects.txt"
-PORT_PATCH="$ROOT_DIR/patches/susfs-5.4.283-port.patch"
+BACKPORT_DIR="${BACKPORT_DIR:-$WORK_DIR/susfs-backport}"
+USB_HACK_PATCH="$ROOT_DIR/patches/kernel/usb-coldboot-hack.patch"
 PINS="$ROOT_DIR/pins.env"
 
-EXPECTED_REJECTS=()
+SUSFS_HOOK_SITES=(
+    "kernel/sys.c:ksu_handle_setresuid"
+    "fs/exec.c:ksu_handle_execveat"
+    "fs/open.c:ksu_handle_faccessat"
+    "fs/read_write.c:ksu_handle_sys_read"
+    "fs/stat.c:ksu_handle_stat"
+    "kernel/reboot.c:ksu_handle_sys_reboot"
+    "drivers/input/input.c:ksu_handle_input_handle_event"
+)
 
 load_pins() {
     require_file "$PINS"
     . "$PINS"
+    [ -n "${SUSFS_BACKPORT_SHA:-}" ] || die "SUSFS_BACKPORT_SHA is not pinned"
 }
 
-load_expected_rejects() {
-    local reject
-    require_file "$EXPECTED_REJECTS_FILE"
-    while IFS= read -r reject; do
-        if [ -n "$reject" ]; then
-            EXPECTED_REJECTS+=("$reject")
-        fi
-    done <"$EXPECTED_REJECTS_FILE"
-    [ "${#EXPECTED_REJECTS[@]}" -gt 0 ] || die "empty expected rejects file: $EXPECTED_REJECTS_FILE"
+require_integration_inputs() {
+    require_command git
+    require_command patch
+    require_directory "$KERNEL_DIR"
+    require_directory "$BAKASU_DIR"
+    require_file "$USB_HACK_PATCH"
 }
 
-list_relative_reject_files() {
-    (cd "$KERNEL_DIR" && find . -name '*.rej' -print | sed 's|^\./||' | LC_ALL=C sort)
+reset_kernel_tree() {
+    git -C "$KERNEL_DIR" reset --hard --quiet
+    git -C "$KERNEL_DIR" clean -ffdxq
 }
 
-remove_existing_kernelsu() {
-    rm -rf "$KERNEL_DIR/KernelSU" "$KERNEL_DIR/common/KernelSU"
-    if [ -L "$KERNEL_DIR/drivers/kernelsu" ]; then
-        rm -f "$KERNEL_DIR/drivers/kernelsu"
-    fi
-    if [ -L "$KERNEL_DIR/common/drivers/kernelsu" ]; then
-        rm -f "$KERNEL_DIR/common/drivers/kernelsu"
-    fi
-}
-
-clone_bakasu_checkout() {
+install_kernelsu_tree() {
+    rm -rf "$KERNEL_DIR/KernelSU"
     git clone -q --no-hardlinks "$BAKASU_DIR" "$KERNEL_DIR/KernelSU"
     git -C "$KERNEL_DIR/KernelSU" checkout -q --detach "$BAKASU_SHA"
 }
 
-run_bakasu_setup() {
-    local setup_script="$1"
-    (cd "$KERNEL_DIR" && sh "$setup_script" "$BAKASU_SHA")
+link_kernelsu_driver() {
+    rm -f "$KERNEL_DIR/drivers/kernelsu"
+    ln -s ../KernelSU/kernel "$KERNEL_DIR/drivers/kernelsu"
 }
 
-install_bakasu() {
-    local setup_script="$BAKASU_DIR/kernel/setup.sh"
-    require_command git
-    require_file "$setup_script"
-    require_directory "$BAKASU_DIR"
-    remove_existing_kernelsu
-    clone_bakasu_checkout
-    run_bakasu_setup "$setup_script"
+add_kernelsu_makefile_entry() {
+    local makefile="$KERNEL_DIR/drivers/Makefile"
+    grep -q 'kernelsu/' "$makefile" && return 0
+    printf '\nobj-$(CONFIG_KSU) += kernelsu/\n' >>"$makefile"
 }
 
-copy_susfs_sources() {
-    local fs_src="$SUSFS_DIR/kernel_patches/fs"
-    local include_src="$SUSFS_DIR/kernel_patches/include/linux"
-    require_directory "$fs_src"
-    require_directory "$include_src"
-    require_directory "$KERNEL_DIR/fs"
-    require_directory "$KERNEL_DIR/include/linux"
-    cp -a "$fs_src/." "$KERNEL_DIR/fs/"
-    cp -a "$include_src/." "$KERNEL_DIR/include/linux/"
+add_kernelsu_kconfig_source() {
+    local kconfig="$KERNEL_DIR/drivers/Kconfig"
+    local temporary="$kconfig.kernelsu"
+    grep -q 'drivers/kernelsu/Kconfig' "$kconfig" && return 0
+    awk 'BEGIN { inserted = 0 }
+        /^endmenu$/ && !inserted { print "source \"drivers/kernelsu/Kconfig\""; inserted = 1 }
+        { print }' "$kconfig" >"$temporary"
+    mv "$temporary" "$kconfig"
+    grep -q 'drivers/kernelsu/Kconfig' "$kconfig"
 }
 
-apply_upstream_patch() {
-    local patch_file="$SUSFS_DIR/kernel_patches/50_add_susfs_in_kernel-5.4.patch"
-    local patch_status=0
-    require_command patch
-    require_file "$patch_file"
-    (cd "$KERNEL_DIR" && patch --batch --forward -p1 <"$patch_file") || patch_status=$?
-    case "$patch_status" in
-        0 | 1) ;;
-        *) die "upstream patch failed with status $patch_status" ;;
-    esac
+wire_kernelsu_driver() {
+    link_kernelsu_driver
+    add_kernelsu_makefile_entry
+    add_kernelsu_kconfig_source
 }
 
-assert_expected_rejects() {
-    local expected
-    local actual
-    expected="$(printf '%s\n' "${EXPECTED_REJECTS[@]}" | LC_ALL=C sort)"
-    actual="$(list_relative_reject_files)"
-    [ "$actual" = "$expected" ] || die "unexpected patch rejects: ${actual:-none}"
+apply_usb_hack() {
+    (cd "$KERNEL_DIR" && patch --batch --forward -p1 <"$USB_HACK_PATCH" >/dev/null)
 }
 
-apply_port_patch() {
-    [ -n "$(list_relative_reject_files)" ] || return 0
-    require_command patch
-    require_file "$PORT_PATCH"
-    (cd "$KERNEL_DIR" && patch --batch --forward -p1 <"$PORT_PATCH") || die "susfs port patch failed"
+ensure_backport_checkout() {
+    if [ -f "$BACKPORT_DIR/scripts/apply.sh" ]; then
+        local head
+        head="$(git -C "$BACKPORT_DIR" rev-parse HEAD)"
+        [ "$head" = "$SUSFS_BACKPORT_SHA" ] || die "backport checkout is $head, pinned is $SUSFS_BACKPORT_SHA"
+        return 0
+    fi
+    "$SCRIPT_DIR/fetch-susfs-backport.sh" "$BACKPORT_DIR"
 }
 
-remove_expected_rejects() {
-    local reject
-    for reject in "${EXPECTED_REJECTS[@]}"; do
-        rm -f "$KERNEL_DIR/$reject"
-    done
+apply_backport_series() {
+    "$BACKPORT_DIR/scripts/apply.sh" "$KERNEL_DIR"
 }
 
-assert_susfs_files_present() {
+assert_no_rejects() {
+    local rejects
+    rejects="$(cd "$KERNEL_DIR" && find . -name '*.rej' -print)"
+    [ -z "$rejects" ] || die "patch rejects: $rejects"
+}
+
+assert_susfs_sources() {
     require_file "$KERNEL_DIR/fs/susfs.c"
     require_file "$KERNEL_DIR/include/linux/susfs.h"
+    require_file "$KERNEL_DIR/include/linux/susfs_def.h"
+    grep -q 'SUSFS_VERSION "v2.4.0"' "$KERNEL_DIR/include/linux/susfs.h" ||
+        die "susfs.h is not 2.4.0"
+    grep -q 'susfs_add_sus_map' "$KERNEL_DIR/fs/susfs.c" ||
+        die "susfs.c lacks the sus_map command"
+    grep -q 'obj-$(CONFIG_KSU_SUSFS) += susfs.o' "$KERNEL_DIR/fs/Makefile" ||
+        die "fs/Makefile lacks the susfs object rule"
 }
 
-assert_mount_header_port() {
-    grep -q 'susfs_mnt_id_backup' "$KERNEL_DIR/include/linux/mount.h" || die "mount.h port is missing"
+assert_ksu_wiring() {
+    grep -q 'obj-$(CONFIG_KSU) += kernelsu/' "$KERNEL_DIR/drivers/Makefile" ||
+        die "drivers/Makefile lacks the kernelsu object"
+    grep -q 'source "drivers/kernelsu/Kconfig"' "$KERNEL_DIR/drivers/Kconfig" ||
+        die "drivers/Kconfig lacks the kernelsu source line"
+    [ -e "$KERNEL_DIR/drivers/kernelsu/Kbuild" ] ||
+        die "drivers/kernelsu does not resolve to the KernelSU tree"
 }
 
-assert_task_mmu_port() {
-    grep -q 'susfs_def.h' "$KERNEL_DIR/fs/proc/task_mmu.c" || die "task_mmu.c port is missing"
-}
-
-assert_fd_port() {
-    grep -q 'DEFAULT_SUS_MNT_ID' "$KERNEL_DIR/fs/proc/fd.c" || die "fd.c port is missing"
-}
-
-assert_susfs_layout() {
-    assert_susfs_files_present
-    assert_mount_header_port
-    assert_task_mmu_port
-    assert_fd_port
+assert_ksu_hook_sites() {
+    local site file symbol
+    for site in "${SUSFS_HOOK_SITES[@]}"; do
+        file="${site%%:*}"
+        symbol="${site##*:}"
+        grep -q "$symbol" "$KERNEL_DIR/$file" || die "missing hook site $symbol in $file"
+    done
 }
 
 main() {
     load_pins
-    load_expected_rejects
-    install_bakasu
-    copy_susfs_sources
-    apply_upstream_patch
-    if [ -n "$(list_relative_reject_files)" ]; then
-        assert_expected_rejects
-    fi
-    apply_port_patch
-    remove_expected_rejects
-    assert_susfs_layout
+    require_integration_inputs
+    ensure_backport_checkout
+    reset_kernel_tree
+    install_kernelsu_tree
+    wire_kernelsu_driver
+    apply_usb_hack
+    apply_backport_series
+    assert_no_rejects
+    assert_susfs_sources
+    assert_ksu_wiring
+    assert_ksu_hook_sites
     log_info "integration complete"
 }
 
