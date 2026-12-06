@@ -67,7 +67,7 @@ package ────> dist/moonstone-susfs-<version>-ak3.zip
 
 1. Resets `work/kernel` to the pinned commit and removes untracked files, so the result never depends on an earlier run.
 2. Applies `patches/kernel/usb-coldboot-hack.patch`.
-3. Runs BakaSU `kernel/setup.sh` with `BAKASU_SHA`, which installs the KernelSU tree into the kernel source.
+3. Clones BakaSU at `BAKASU_SHA` into `KernelSU/` and wires `drivers/kernelsu`, `drivers/Makefile` and `drivers/Kconfig` itself; BakaSU `kernel/setup.sh` is not used because its `sed`, `grep -P` and `realpath --` calls fail on a macOS host.
 4. Runs the pinned `limtis0/susfs-240-qgki54` series through its `scripts/apply.sh`, which applies the SUSFS 2.4.0 kernel patches and copies `fs/susfs.c`, `include/linux/susfs.h` and `include/linux/susfs_def.h`.
 5. Stops on any patch reject.
 6. Checks that the sources report SUSFS 2.4.0, that `fs/Makefile` builds `susfs.o`, and that all seven KernelSU hook sites exist.
