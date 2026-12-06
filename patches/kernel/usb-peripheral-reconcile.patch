@@ -1,5 +1,5 @@
 diff --git a/drivers/usb/dwc3/dwc3-msm.c b/drivers/usb/dwc3/dwc3-msm.c
-index 79f3f9474..17eae57e3 100644
+index 79f3f9474..f3db09fb0 100644
 --- a/drivers/usb/dwc3/dwc3-msm.c
 +++ b/drivers/usb/dwc3/dwc3-msm.c
 @@ -504,6 +504,7 @@ struct dwc3_msm {
@@ -51,7 +51,7 @@ index 79f3f9474..17eae57e3 100644
  		return NOTIFY_DONE;
  	}
  
-@@ -4144,6 +4153,110 @@ static int dwc3_msm_vbus_notifier(struct notifier_block *nb,
+@@ -4144,6 +4153,113 @@ static int dwc3_msm_vbus_notifier(struct notifier_block *nb,
  	return NOTIFY_DONE;
  }
  
@@ -114,8 +114,11 @@ index 79f3f9474..17eae57e3 100644
 +		return;
 +	}
 +
-+	dwc3_msm_extcon_replay(mdwc);
++	mdwc->vbus_active = false;
++	mdwc->id_state = DWC3_ID_FLOAT;
 +	dwc3_ext_event_notify(mdwc);
++	msleep(200);
++	dwc3_msm_extcon_replay(mdwc);
 +
 +	if (++mdwc->recover_tries < DWC3_MSM_DATA_RECOVER_TRIES) {
 +		schedule_delayed_work(&mdwc->data_recover,
@@ -162,11 +165,12 @@ index 79f3f9474..17eae57e3 100644
  static int dwc3_msm_extcon_register(struct dwc3_msm *mdwc)
  {
  	struct device_node *node = mdwc->dev->of_node;
-@@ -4205,6 +4318,11 @@ static int dwc3_msm_extcon_register(struct dwc3_msm *mdwc)
+@@ -4205,6 +4321,12 @@ static int dwc3_msm_extcon_register(struct dwc3_msm *mdwc)
  		return -ENODEV;
  	}
  
 +	INIT_DELAYED_WORK(&mdwc->data_recover, dwc3_msm_data_recover_work);
++	schedule_delayed_work(&mdwc->data_recover, msecs_to_jiffies(3000));
 +	mdwc->last_usb_online = -1;
 +	mdwc->usb_psy_nb.notifier_call = dwc3_msm_usb_psy_notifier;
 +	power_supply_reg_notifier(&mdwc->usb_psy_nb);
@@ -174,22 +178,20 @@ index 79f3f9474..17eae57e3 100644
  	return 0;
  }
  
-@@ -4699,7 +4817,13 @@ static ssize_t usb_data_enabled_store(struct device *dev,
+@@ -4699,7 +4821,11 @@ static ssize_t usb_data_enabled_store(struct device *dev,
  	if (kstrtobool(buf, &mdwc->usb_data_enabled))
  		return -EINVAL;
  
 -	if (!mdwc->usb_data_enabled) {
 +	if (mdwc->usb_data_enabled) {
 +		mdwc->recover_tries = 0;
-+		dwc3_msm_extcon_replay(mdwc);
-+		dwc3_ext_event_notify(mdwc);
 +		schedule_delayed_work(&mdwc->data_recover,
 +				      msecs_to_jiffies(DWC3_MSM_DATA_RECOVER_DELAY_MS));
 +	} else {
  		mdwc->vbus_active = false;
  		mdwc->id_state = DWC3_ID_FLOAT;
  		dwc3_ext_event_notify(mdwc);
-@@ -5166,6 +5290,8 @@ static int dwc3_msm_remove(struct platform_device *pdev)
+@@ -5166,6 +5292,8 @@ static int dwc3_msm_remove(struct platform_device *pdev)
  	device_remove_file(&pdev->dev, &dev_attr_speed);
  	device_remove_file(&pdev->dev, &dev_attr_bus_vote);
  	device_remove_file(&pdev->dev, &dev_attr_usb_data_enabled);
@@ -198,7 +200,7 @@ index 79f3f9474..17eae57e3 100644
  
  	if (mdwc->dpdm_nb.notifier_call) {
  		regulator_unregister_notifier(mdwc->dpdm_reg, &mdwc->dpdm_nb);
-@@ -5817,11 +5943,11 @@ static void dwc3_otg_sm_work(struct work_struct *w)
+@@ -5817,11 +5945,11 @@ static void dwc3_otg_sm_work(struct work_struct *w)
  			break;
  		}
  
@@ -212,7 +214,7 @@ index 79f3f9474..17eae57e3 100644
  			dev_dbg(mdwc->dev, "b_sess_vld\n");
  			if (get_chg_type(mdwc) == QTI_POWER_SUPPLY_TYPE_USB_FLOAT)
  				queue_delayed_work(mdwc->dwc3_wq,
-@@ -6000,6 +6126,11 @@ static int dwc3_msm_pm_resume(struct device *dev)
+@@ -6000,6 +6128,11 @@ static int dwc3_msm_pm_resume(struct device *dev)
  
  	atomic_set(&mdwc->pm_suspended, 0);
  
