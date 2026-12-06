@@ -57,23 +57,15 @@ config_value() {
     ' "$file"
 }
 
-apply_config_line() {
-    local kernel_dir="$1"
+is_config_blank_or_comment() {
+    [[ "$1" =~ ^[[:space:]]*(#.*)?$ ]]
+}
+
+write_config_value() {
+    local config_tool="$1"
     local config_file="$2"
-    local line="$3"
-    local symbol
-    local value
-    local config_tool="$kernel_dir/scripts/config"
-    if ! symbol="$(config_symbol "$line")"; then
-        if [[ "$line" =~ ^[[:space:]]*(#.*)?$ ]]; then
-            return 0
-        fi
-        die "invalid config line: $line"
-    fi
-    require_file "$config_tool"
-    if ! value="$(config_value_from_line "$line")"; then
-        die "invalid config line: $line"
-    fi
+    local symbol="$3"
+    local value="$4"
     case "$value" in
         y)
             "$config_tool" --file "$config_file" --enable "$symbol"
@@ -92,4 +84,24 @@ apply_config_line() {
             fi
             ;;
     esac
+}
+
+apply_config_line() {
+    local kernel_dir="$1"
+    local config_file="$2"
+    local line="$3"
+    local symbol
+    local value
+    local config_tool="$kernel_dir/scripts/config"
+    if ! symbol="$(config_symbol "$line")"; then
+        if is_config_blank_or_comment "$line"; then
+            return 0
+        fi
+        die "invalid config line: $line"
+    fi
+    require_file "$config_tool"
+    if ! value="$(config_value_from_line "$line")"; then
+        die "invalid config line: $line"
+    fi
+    write_config_value "$config_tool" "$config_file" "$symbol" "$value"
 }

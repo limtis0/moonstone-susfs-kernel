@@ -13,26 +13,29 @@ EXPECTED_REJECTS_FILE="$ROOT_DIR/patches/expected-rejects.txt"
 PORT_PATCH="$ROOT_DIR/patches/susfs-5.4.283-port.patch"
 PINS="$ROOT_DIR/pins.env"
 
-require_file "$PINS"
-. "$PINS"
-require_file "$EXPECTED_REJECTS_FILE"
 EXPECTED_REJECTS=()
-while IFS= read -r reject; do
-    if [ -n "$reject" ]; then
-        EXPECTED_REJECTS+=("$reject")
-    fi
-done <"$EXPECTED_REJECTS_FILE"
-[ "${#EXPECTED_REJECTS[@]}" -gt 0 ] || die "empty expected rejects file: $EXPECTED_REJECTS_FILE"
 
-relative_rejects() {
+load_pins() {
+    require_file "$PINS"
+    . "$PINS"
+}
+
+load_expected_rejects() {
+    local reject
+    require_file "$EXPECTED_REJECTS_FILE"
+    while IFS= read -r reject; do
+        if [ -n "$reject" ]; then
+            EXPECTED_REJECTS+=("$reject")
+        fi
+    done <"$EXPECTED_REJECTS_FILE"
+    [ "${#EXPECTED_REJECTS[@]}" -gt 0 ] || die "empty expected rejects file: $EXPECTED_REJECTS_FILE"
+}
+
+list_relative_reject_files() {
     (cd "$KERNEL_DIR" && find . -name '*.rej' -print | sed 's|^\./||' | LC_ALL=C sort)
 }
 
-install_bakasu() {
-    local setup="$BAKASU_DIR/kernel/setup.sh"
-    require_command git
-    require_file "$setup"
-    require_directory "$BAKASU_DIR"
+remove_existing_kernelsu() {
     rm -rf "$KERNEL_DIR/KernelSU" "$KERNEL_DIR/common/KernelSU"
     if [ -L "$KERNEL_DIR/drivers/kernelsu" ]; then
         rm -f "$KERNEL_DIR/drivers/kernelsu"
@@ -40,9 +43,26 @@ install_bakasu() {
     if [ -L "$KERNEL_DIR/common/drivers/kernelsu" ]; then
         rm -f "$KERNEL_DIR/common/drivers/kernelsu"
     fi
+}
+
+clone_bakasu_checkout() {
     git clone -q --no-hardlinks "$BAKASU_DIR" "$KERNEL_DIR/KernelSU"
     git -C "$KERNEL_DIR/KernelSU" checkout -q --detach "$BAKASU_SHA"
-    (cd "$KERNEL_DIR" && sh "$setup" "$BAKASU_SHA")
+}
+
+run_bakasu_setup() {
+    local setup_script="$1"
+    (cd "$KERNEL_DIR" && sh "$setup_script" "$BAKASU_SHA")
+}
+
+install_bakasu() {
+    local setup_script="$BAKASU_DIR/kernel/setup.sh"
+    require_command git
+    require_file "$setup_script"
+    require_directory "$BAKASU_DIR"
+    remove_existing_kernelsu
+    clone_bakasu_checkout
+    run_bakasu_setup "$setup_script"
 }
 
 copy_susfs_sources() {
@@ -57,14 +77,14 @@ copy_susfs_sources() {
 }
 
 apply_upstream_patch() {
-    local patch="$SUSFS_DIR/kernel_patches/50_add_susfs_in_kernel-5.4.patch"
-    local status=0
+    local patch_file="$SUSFS_DIR/kernel_patches/50_add_susfs_in_kernel-5.4.patch"
+    local patch_status=0
     require_command patch
-    require_file "$patch"
-    (cd "$KERNEL_DIR" && patch --batch --forward -p1 <"$patch") || status=$?
-    case "$status" in
+    require_file "$patch_file"
+    (cd "$KERNEL_DIR" && patch --batch --forward -p1 <"$patch_file") || patch_status=$?
+    case "$patch_status" in
         0 | 1) ;;
-        *) die "upstream patch failed with status $status" ;;
+        *) die "upstream patch failed with status $patch_status" ;;
     esac
 }
 
@@ -72,12 +92,12 @@ assert_expected_rejects() {
     local expected
     local actual
     expected="$(printf '%s\n' "${EXPECTED_REJECTS[@]}" | LC_ALL=C sort)"
-    actual="$(relative_rejects)"
+    actual="$(list_relative_reject_files)"
     [ "$actual" = "$expected" ] || die "unexpected patch rejects: ${actual:-none}"
 }
 
 apply_port_patch() {
-    [ -n "$(relative_rejects)" ] || return 0
+    [ -n "$(list_relative_reject_files)" ] || return 0
     require_command patch
     require_file "$PORT_PATCH"
     (cd "$KERNEL_DIR" && patch --batch --forward -p1 <"$PORT_PATCH") || die "susfs port patch failed"
@@ -90,19 +110,37 @@ remove_expected_rejects() {
     done
 }
 
-assert_susfs_layout() {
+assert_susfs_files_present() {
     require_file "$KERNEL_DIR/fs/susfs.c"
     require_file "$KERNEL_DIR/include/linux/susfs.h"
+}
+
+assert_mount_header_port() {
     grep -q 'susfs_mnt_id_backup' "$KERNEL_DIR/include/linux/mount.h" || die "mount.h port is missing"
+}
+
+assert_task_mmu_port() {
     grep -q 'susfs_def.h' "$KERNEL_DIR/fs/proc/task_mmu.c" || die "task_mmu.c port is missing"
+}
+
+assert_fd_port() {
     grep -q 'DEFAULT_SUS_MNT_ID' "$KERNEL_DIR/fs/proc/fd.c" || die "fd.c port is missing"
 }
 
+assert_susfs_layout() {
+    assert_susfs_files_present
+    assert_mount_header_port
+    assert_task_mmu_port
+    assert_fd_port
+}
+
 main() {
+    load_pins
+    load_expected_rejects
     install_bakasu
     copy_susfs_sources
     apply_upstream_patch
-    if [ -n "$(relative_rejects)" ]; then
+    if [ -n "$(list_relative_reject_files)" ]; then
         assert_expected_rejects
     fi
     apply_port_patch

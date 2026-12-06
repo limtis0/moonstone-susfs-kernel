@@ -19,25 +19,32 @@ BUILD_INFO="$DIST_DIR/build-info.json"
 require_file "$PINS"
 . "$PINS"
 
-prepare_anykernel() {
+require_package_inputs() {
     require_directory "$AK3_DIR"
     require_file "$ROOT_DIR/anykernel/anykernel.sh"
     require_file "$IMAGE"
     [ -s "$IMAGE" ] || die "empty $IMAGE"
+}
+
+stage_anykernel_files() {
     cp "$ROOT_DIR/anykernel/anykernel.sh" "$AK3_DIR/anykernel.sh"
     cp "$IMAGE" "$AK3_DIR/Image"
     mkdir -p "$DIST_DIR"
     cp "$IMAGE" "$DIST_DIR/Image"
 }
 
-write_build_info() {
-    local kernel_release
-    local image_sha256
-    require_file "$KERNEL_RELEASE_FILE"
-    require_file "$IMAGE"
-    kernel_release="$(cat "$KERNEL_RELEASE_FILE")"
-    image_sha256="$(sha256sum "$IMAGE" | cut -d' ' -f1)"
-    mkdir -p "$DIST_DIR"
+read_kernel_release() {
+    cat "$KERNEL_RELEASE_FILE"
+}
+
+compute_file_sha256() {
+    local file="$1"
+    sha256sum "$file" | cut -d' ' -f1
+}
+
+write_build_info_json() {
+    local kernel_release="$1"
+    local image_sha256="$2"
     jq -n \
         --arg version "$VERSION" \
         --arg kernel_release "$kernel_release" \
@@ -49,10 +56,25 @@ write_build_info() {
         --arg clang_sha "$CLANG_SHA" \
         '{version: $version, kernel_release: $kernel_release, image_sha256: $image_sha256, kernel_sha: $kernel_sha, bakasu_sha: $bakasu_sha, susfs_sha: $susfs_sha, ak3_sha: $ak3_sha, clang_sha: $clang_sha}' \
         >"$BUILD_INFO"
+}
+
+copy_build_info_to_anykernel() {
     cp "$BUILD_INFO" "$AK3_DIR/build-info.json"
 }
 
-package_zip() {
+write_build_info() {
+    local kernel_release
+    local image_sha256
+    require_file "$KERNEL_RELEASE_FILE"
+    require_file "$IMAGE"
+    kernel_release="$(read_kernel_release)"
+    image_sha256="$(compute_file_sha256 "$IMAGE")"
+    mkdir -p "$DIST_DIR"
+    write_build_info_json "$kernel_release" "$image_sha256"
+    copy_build_info_to_anykernel
+}
+
+create_anykernel_zip() {
     mkdir -p "$DIST_DIR"
     rm -f "$ZIP"
     (cd "$AK3_DIR" && zip -r -q "$ZIP" . -x '.git' '.git/*' 'README.md')
@@ -66,9 +88,10 @@ main() {
     require_command zip
     require_command jq
     require_command sha256sum
-    prepare_anykernel
+    require_package_inputs
+    stage_anykernel_files
     write_build_info
-    package_zip
+    create_anykernel_zip
     write_checksums
     log_info "package: $ZIP"
 }

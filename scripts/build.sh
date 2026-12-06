@@ -24,7 +24,7 @@ CCACHE_DIR="${CCACHE_DIR:-$WORK_DIR/ccache}"
 export PATH="$CLANG_DIR/bin:$PATH"
 export CCACHE_DIR
 
-default_jobs() {
+detect_cpu_count() {
     if command -v nproc >/dev/null 2>&1; then
         nproc
     else
@@ -32,7 +32,7 @@ default_jobs() {
     fi
 }
 
-validate_jobs() {
+require_valid_jobs() {
     if ! [[ "$JOBS" =~ ^[1-9][0-9]*$ ]]; then
         die "JOBS must be a positive integer: $JOBS"
     fi
@@ -50,7 +50,7 @@ kernel_make() {
         "$@"
 }
 
-apply_fragment() {
+apply_config_fragment() {
     local line
     require_file "$FRAGMENT"
     while IFS= read -r line || [ -n "$line" ]; do
@@ -60,7 +60,7 @@ apply_fragment() {
 
 configure_kernel() {
     kernel_make "$DEFCONFIG"
-    apply_fragment
+    apply_config_fragment
     kernel_make olddefconfig
 }
 
@@ -68,14 +68,14 @@ build_kernel() {
     kernel_make -j"$JOBS"
 }
 
-verify_image() {
+assert_image_built() {
     local image="$OUT_DIR/arch/arm64/boot/Image"
     require_file "$image"
     [ -s "$image" ] || die "empty image: $image"
     log_info "image: $image"
 }
 
-check_prerequisites() {
+require_build_inputs() {
     require_command make
     require_directory "$KERNEL_DIR"
     require_executable "$CLANG_DIR/bin/clang"
@@ -83,12 +83,12 @@ check_prerequisites() {
 }
 
 main() {
-    validate_jobs
-    check_prerequisites
+    require_valid_jobs
+    require_build_inputs
     configure_kernel
     build_kernel
-    verify_image
+    assert_image_built
 }
 
-JOBS="${JOBS:-$(default_jobs)}"
+JOBS="${JOBS:-$(detect_cpu_count)}"
 main "$@"

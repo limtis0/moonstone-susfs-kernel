@@ -6,10 +6,19 @@ ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 
 . "$ROOT_DIR/pins.env"
 
-DEST="${1:-$ROOT_DIR/work/susfs-backport}"
+DESTINATION="${1:-$ROOT_DIR/work/susfs-backport}"
 
-rm -rf "$DEST"
-git clone -q "$SUSFS_BACKPORT_REPO" "$DEST"
-git -C "$DEST" checkout -q --detach "$SUSFS_BACKPORT_SHA"
+clone_pinned_backport() {
+    local destination="$1"
+    rm -rf "$destination"
+    git clone -q "$SUSFS_BACKPORT_REPO" "$destination"
+    git -C "$destination" checkout -q --detach "$SUSFS_BACKPORT_SHA"
+}
 
-printf '%s\n' "$(git -C "$DEST" rev-parse HEAD)"
+report_head_commit() {
+    local destination="$1"
+    printf '%s\n' "$(git -C "$destination" rev-parse HEAD)"
+}
+
+clone_pinned_backport "$DESTINATION"
+report_head_commit "$DESTINATION"

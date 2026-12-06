@@ -11,29 +11,27 @@ source "$ROOT_DIR/pins.env"
 
 EXPECTED_CLANG_VERSION="11.0.2"
 
-check_source() {
-    local label="$1"
-    local directory="$2"
-    local sha="$3"
-    assert_checkout "$directory" "$sha" "$label"
+check_sources() {
+    assert_checkout "$WORK_DIR/kernel" "$KERNEL_SHA" "kernel"
+    assert_checkout "$WORK_DIR/bakasu" "$BAKASU_SHA" "bakasu"
+    assert_checkout "$WORK_DIR/susfs" "$SUSFS_SHA" "susfs"
+    assert_checkout "$WORK_DIR/anykernel3" "$AK3_SHA" "anykernel3"
+    assert_checkout "$WORK_DIR/toolchain" "$CLANG_SHA" "toolchain"
 }
 
-check_sources() {
-    check_source kernel "$WORK_DIR/kernel" "$KERNEL_SHA"
-    check_source bakasu "$WORK_DIR/bakasu" "$BAKASU_SHA"
-    check_source susfs "$WORK_DIR/susfs" "$SUSFS_SHA"
-    check_source anykernel3 "$WORK_DIR/anykernel3" "$AK3_SHA"
-    check_source toolchain "$WORK_DIR/toolchain" "$CLANG_SHA"
+read_clang_version_line() {
+    local clang="$1"
+    local output
+    output="$("$clang" --version 2>&1)" || die "cannot run $clang"
+    printf '%s\n' "$output" | head -n 1
 }
 
 check_clang_version() {
     local clang="$WORK_DIR/toolchain/bin/clang"
-    local output
-    local line
+    local version_line
     require_executable "$clang"
-    output="$("$clang" --version 2>&1)" || die "cannot run $clang"
-    line="$(printf '%s\n' "$output" | head -n 1)"
-    [[ "$line" == *"$EXPECTED_CLANG_VERSION"* ]] || die "clang version does not contain $EXPECTED_CLANG_VERSION: $line"
+    version_line="$(read_clang_version_line "$clang")"
+    [[ "$version_line" == *"$EXPECTED_CLANG_VERSION"* ]] || die "clang version does not contain $EXPECTED_CLANG_VERSION: $version_line"
 }
 
 main() {

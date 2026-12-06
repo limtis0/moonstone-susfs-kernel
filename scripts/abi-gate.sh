@@ -20,7 +20,7 @@ export PATH="$WORK_DIR/toolchain/bin:$PATH"
 require_file "$PINS"
 . "$PINS"
 
-read_baseline() {
+baseline_value() {
     jq -r "$1" "$BASELINE"
 }
 
@@ -28,23 +28,29 @@ kernel_make() {
     make -s -C "$KERNEL_DIR" O="$OUT_DIR" ARCH=arm64 CC=clang LD=ld.lld LLVM=1 LLVM_IAS=1 "$@"
 }
 
+assert_config_symbol() {
+    local symbol="$1"
+    local expected="$2"
+    local actual
+    actual="$(config_value "$CONFIG" "$symbol")"
+    [ "$actual" = "$expected" ] || die "$symbol expected $expected got ${actual:-<unset>}"
+}
+
 check_config() {
     local symbol
     local expected
-    local actual
     require_file "$BASELINE"
     require_file "$CONFIG"
     while IFS=$'\t' read -r symbol expected; do
         [ -n "$symbol" ] || continue
-        actual="$(config_value "$CONFIG" "$symbol")"
-        [ "$actual" = "$expected" ] || die "$symbol expected $expected got ${actual:-<unset>}"
+        assert_config_symbol "$symbol" "$expected"
     done < <(jq -r '.required_config | to_entries[] | "\(.key)\t\(.value)"' "$BASELINE")
 }
 
 check_release() {
     local expected
     local actual
-    expected="$(read_baseline '.kernel_release')"
+    expected="$(baseline_value '.kernel_release')"
     actual="$(kernel_make kernelrelease)" || die "make kernelrelease failed"
     [ "$actual" = "$expected" ] || die "kernel release expected $expected got $actual"
 }
@@ -52,7 +58,7 @@ check_release() {
 check_banner() {
     local expected
     local banner
-    expected="$(read_baseline '.kernel_release')"
+    expected="$(baseline_value '.kernel_release')"
     banner="$(grep -a -m1 -o 'Linux version [^[:space:]]*' "$IMAGE")" || die "linux_banner not found in $IMAGE"
     [[ "$banner" == *"$expected"* ]] || die "linux_banner mismatch: $banner"
 }
@@ -61,7 +67,7 @@ check_vermagic() {
     local expected
     local module
     local vermagic
-    expected="$(read_baseline '.vermagic')"
+    expected="$(baseline_value '.vermagic')"
     [ -n "$expected" ] || die "vermagic baseline is empty"
     [ "$expected" != "SKIP" ] || die "vermagic baseline must not be SKIP"
     module="$(find "$OUT_DIR" -name '*.ko' -print -quit)"
@@ -76,7 +82,7 @@ check_vermagic() {
 
 check_source() {
     local expected
-    expected="$(read_baseline '.kernel_sha')"
+    expected="$(baseline_value '.kernel_sha')"
     [ "$expected" != "UNPINNED" ] || die "kernel_sha is UNPINNED in $BASELINE"
     [ "$KERNEL_SHA" != "UNPINNED" ] || die "KERNEL_SHA is UNPINNED in $PINS"
     require_command git
