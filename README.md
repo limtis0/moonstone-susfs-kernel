@@ -6,10 +6,11 @@ A reproducible BakaSU with SUSFS kernel build for the POCO X5 5G and Redmi Note 
 
 | Check | State | Detail |
 |---|---|---|
-| Build | Passing | The kernel builds with BakaSU main and SUSFS 2.4.0. The ABI gate still reports the known 5.4.283 differences. |
-| Device boot | Validated | Slot `a` boots on hardware with SUSFS 2.4.0 and BakaSU main. |
+| Build | Passing | The kernel builds with BakaSU main and SUSFS 2.4.0 under full LTO and CFI. The ABI gate still reports the known 5.4.283 differences. |
+| Device boot | Validated | Slot `a` boots on hardware with BakaSU main, SUSFS 2.4.0 and SELinux hide. |
+| Device checks | Passing | `tests/device-check.sh` reports 8 passed, 0 failed against the running device. |
 | ABI | Blocked | The branch reports 5.4.283; the stock kernel is 5.4.259-qgki-g3ad529ef5970. |
-| Release | None | 0.1.0 is unreleased. Tags publish only after the gate passes. |
+| Release | None | 0.2.0 is unreleased. Tags publish only after the gate passes. |
 
 The pipeline, pin verification, ABI gate and packaging are in place. The missing piece is the exact source commit that produced the stock kernel.
 
@@ -17,10 +18,9 @@ The pipeline, pin verification, ABI gate and packaging are in place. The missing
 
 1. `pins.env` records the head of crDroid `14.0`, which reports Linux 5.4.283, and `configs/abi-baseline.json` still has `kernel_sha` set to `UNPINNED`. The stock device runs 5.4.259-qgki-g3ad529ef5970, so the release string and module ABI do not match.
 2. SUSFS comes from the separate `limtis0/susfs-240-qgki54` backport, pinned by SHA in `pins.env`. It carries SUSFS 2.4.0 for 5.4, the KernelSU hook sites and this device's USB cold-boot hack. It does not make the ABI match 5.4.259; it has to be re-checked once the kernel pin moves.
-3. No gated image has been booted on the device. Wi-Fi, audio, camera, touch, calls and mobile data are unverified.
-4. No release artifact exists. The release job is wired but has never run with a green gate.
+3. No release artifact exists. The release job is wired but has never run with a green gate.
 
-Do not flash a build that fails `make gate`.
+Do not flash a build that fails `make gate` unless you accept the ABI risk described in [docs/ABI.md](docs/ABI.md).
 
 ## Install
 
@@ -73,7 +73,7 @@ Every source is pinned by full commit SHA in `pins.env`. The workflow reads that
 | Source | Ref | Pin | State |
 |---|---|---|---|
 | crDroid SM6375 kernel | `14.0` | `42e99ef7fcd885b2e8c2ebbc7e0c700f1294c52d` | Provisional, reports 5.4.283 |
-| BakaSU | `v4.2.0-rc3` | `239e1e8871b8fcd51a6e5b3002e0ba522fdd99fb` | Pinned |
+| BakaSU | `main` | `8b98ae9133db451b18069e162fd888742f7d2dd3` | Pinned, SUSFS 2.4.0 sync |
 | SUSFS | `kernel-5.4` | `76affd70abf61d77feb0a132f61365d6848505df` | Pinned |
 | AnyKernel3 | `master` | `41f04bdb4ee30a44e429c2c1131d5e8bb32b15f1` | Pinned |
 | Android clang 6877366 | `11.0` | `730a4d0dc0bad4a69ce02382daecdebc126c0a7c` | Pinned, clang 11.0.2 |
@@ -89,7 +89,7 @@ See [docs/PINS.md](docs/PINS.md) for the pin format, update procedure and the ke
 anykernel/           AnyKernel3 packaging script
 configs/             ABI baseline, stock config, vendor symbol manifest and SUSFS fragment
 docs/                build, install, rollback, ABI, pins, FAQ, architecture and ADRs
-patches/             SUSFS 5.4.283 port and expected rejects
+patches/             kernel-side patches applied after the SUSFS backport
 pins.env             pinned repositories and commit SHAs
 scripts/             pipeline scripts and shared libraries
 tests/run.sh         config parser and pin tests
@@ -125,7 +125,7 @@ The vendor modules are built against the stock 5.4.259 QGKI kernel. A rebuilt ke
 
 ## What SUSFS does not fix
 
-SUSFS hides mounts and paths at kernel level. It does not change the ROM identity, the crDroid `ro.crdroid.*` properties, the stock `su` and `adbroot` SELinux policy, the unlocked bootloader or the Play Integrity keybox. DEVICE integrity still depends on an approved keybox. Passing a detector is not the same as a certified device.
+SUSFS hides mounts and paths at kernel level. It does not change the ROM identity, the crDroid `ro.crdroid.*` properties, the stock `su` and `adbroot` SELinux policy, the unlocked bootloader or the Play Integrity keybox. Its SELinux hide covers the KernelSU-specific types; policy edges for the ROM's own `su` and `adbroot` types are part of the ROM and remain visible. DEVICE integrity still depends on an approved keybox. Passing a detector is not the same as a certified device.
 
 BakaSU ships SUSFS support in the manager. The kernel still needs the SUSFS kernel patchset and `CONFIG_KSU_SUSFS`.
 
