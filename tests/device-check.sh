@@ -18,6 +18,7 @@ SKIP=0
 ROOT_ACQUIRED=0
 DEVICE_READY=0
 DEVICE_SERIAL=""
+APP_SU=""
 
 pass() {
     PASS=$((PASS + 1))
@@ -35,7 +36,7 @@ skip() {
 }
 
 device_shell() {
-    "$ADB" -s "$DEVICE_SERIAL" shell "$@" 2>/dev/null
+    "$ADB" -s "$DEVICE_SERIAL" shell "$@" 2>&1
 }
 
 select_device() {
@@ -99,13 +100,30 @@ device_required() {
     return 1
 }
 
+detect_app_su() {
+    local uid
+    uid="$(device_shell "su 10000 id -u" || true)"
+    uid="${uid//$'\r'/}"
+    if grep -qx "10000" <<<"$uid"; then
+        APP_SU="su 10000 sh -c"
+        return 0
+    fi
+    uid="$(device_shell "su 10000 -c 'id -u'" || true)"
+    uid="${uid//$'\r'/}"
+    if grep -qx "10000" <<<"$uid"; then
+        APP_SU="su 10000 -c"
+        return 0
+    fi
+    return 1
+}
+
 fragment_enabled_symbols() {
     grep -E '^CONFIG_KSU_SUSFS_[A-Z0-9_]+=[ym]$' "$FRAGMENT" | cut -d= -f1
 }
 
 cli_feature_name() {
     case "$1" in
-        CONFIG_KSU_SUSFS_SUS_PATH | CONFIG_KSU_SUSFS_SUS_MOUNT | CONFIG_KSU_SUSFS_SUS_KSTAT | CONFIG_KSU_SUSFS_SUS_MAP | CONFIG_KSU_SUSFS_SUS_OVERLAYFS | CONFIG_KSU_SUSFS_OPEN_REDIRECT | CONFIG_KSU_SUSFS_SPOOF_UNAME | CONFIG_KSU_SUSFS_ENABLE_LOG | CONFIG_KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS | CONFIG_KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG | CONFIG_KSU_SUSFS_SUS_SU | CONFIG_KSU_SUSFS_HAS_MAGIC_MOUNT | CONFIG_KSU_SUSFS_TRY_UMOUNT | CONFIG_KSU_SUSFS_AUTO_ADD_SUS_KSU_DEFAULT_MOUNT | CONFIG_KSU_SUSFS_AUTO_ADD_SUS_BIND_MOUNT | CONFIG_KSU_SUSFS_AUTO_ADD_TRY_UMOUNT_FOR_BIND_MOUNT)
+        CONFIG_KSU_SUSFS_SUS_PATH | CONFIG_KSU_SUSFS_SUS_MOUNT | CONFIG_KSU_SUSFS_SUS_KSTAT | CONFIG_KSU_SUSFS_SUS_MAP | CONFIG_KSU_SUSFS_SUS_OVERLAYFS | CONFIG_KSU_SUSFS_OPEN_REDIRECT | CONFIG_KSU_SUSFS_SPOOF_UNAME | CONFIG_KSU_SUSFS_ENABLE_LOG | CONFIG_KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS | CONFIG_KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG | CONFIG_KSU_SUSFS_SUS_SU | CONFIG_KSU_SUSFS_HAS_MAGIC_MOUNT | CONFIG_KSU_SUSFS_TRY_UMOUNT | CONFIG_KSU_SUSFS_AUTO_ADD_SUS_KSU_DEFAULT_MOUNT | CONFIG_KSU_SUSFS_AUTO_ADD_SUS_BIND_MOUNT | CONFIG_KSU_SUSFS_AUTO_ADD_TRY_UMOUNT_FOR_BIND_MOUNT | CONFIG_KSU_SUSFS_PRIORITY_UID_FILTER)
             printf '%s\n' "$1"
             ;;
         *)
@@ -239,13 +257,24 @@ check_sus_path() {
         fail "sus-path" "add_sus_path failed for $SUS_PATH_DIR"
         return 0
     fi
-    local features
+    local features listing status
     features="$(device_shell "$KSU_SUSFS" show enabled_features || true)"
     if [ -z "$features" ]; then
         fail "sus-path" "show enabled_features stopped responding after add_sus_path"
         return 0
     fi
-    pass "sus-path" "$SUS_PATH_DIR added, the CLI still responds"
+    if ! detect_app_su; then
+        skip "sus-path" "$SUS_PATH_DIR was added, but su 10000 is unavailable so it was not checked from an app uid"
+        printf 'note sus-path entries are runtime only and are gone after a reboot\n'
+        return 0
+    fi
+    status=0
+    listing="$(device_shell "$APP_SU \"ls -d $SUS_PATH_DIR\"")" || status=$?
+    if [ "$status" -eq 0 ]; then
+        fail "sus-path" "$SUS_PATH_DIR is still visible to uid 10000: $listing"
+        return 0
+    fi
+    pass "sus-path" "$SUS_PATH_DIR added and hidden from uid 10000"
     printf 'note sus-path entries are runtime only and are gone after a reboot\n'
 }
 

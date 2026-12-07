@@ -54,6 +54,17 @@ assert_contains() {
     fi
 }
 
+extract_kernel() {
+    python3 - "$1" "$2" <<'PY'
+import struct
+import sys
+
+data = open(sys.argv[1], "rb").read()
+size = struct.unpack_from("<I", data, 8)[0]
+open(sys.argv[2], "wb").write(data[4096:4096 + size])
+PY
+}
+
 test_config_symbol() {
     assert_eq "CONFIG_KSU" "$(config_symbol "CONFIG_KSU=y")" "config_symbol reads an assignment"
     assert_eq "CONFIG_LOCALVERSION" "$(config_symbol "CONFIG_LOCALVERSION=\"-qgki\"")" "config_symbol reads a string assignment"
@@ -155,13 +166,103 @@ test_abi_symvers() {
     fi
 }
 
+test_fragment_options() {
+    local fragment="$ROOT_DIR/configs/moonstone_susfs.fragment"
+    local required=(
+        "CONFIG_KSU=y"
+        "CONFIG_KSU_SUSFS=y"
+        "CONFIG_KSU_SUSFS_SUS_PATH=y"
+        "CONFIG_KSU_SUSFS_SUS_MOUNT=y"
+        "CONFIG_KSU_SUSFS_SUS_KSTAT=y"
+        "CONFIG_KSU_SUSFS_SUS_MAP=y"
+        "CONFIG_KSU_SUSFS_OPEN_REDIRECT=y"
+        "CONFIG_KSU_SUSFS_SPOOF_UNAME=y"
+        "CONFIG_KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS=y"
+        "CONFIG_KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG=y"
+        "CONFIG_KSU_SUSFS_PRIORITY_UID_FILTER=y"
+        "# CONFIG_KSU_SUSFS_ENABLE_LOG is not set"
+    )
+    local entry missing=""
+    if [ ! -f "$fragment" ]; then
+        fail "fragment exists at configs/moonstone_susfs.fragment"
+        return 0
+    fi
+    for entry in "${required[@]}"; do
+        if ! grep -qxF "$entry" "$fragment"; then
+            missing="$missing [$entry]"
+        fi
+    done
+    if [ -n "$missing" ]; then
+        fail "fragment sets every production SUSFS option (missing:$missing)"
+    else
+        pass "fragment sets every production SUSFS option"
+    fi
+}
+
+test_pins_env_shas() {
+    local pins="$ROOT_DIR/pins.env"
+    local key value count=0
+    if [ ! -f "$pins" ]; then
+        fail "pins.env exists"
+        return 0
+    fi
+    while IFS='=' read -r key value; do
+        case "$key" in
+            *_SHA) ;;
+            *) continue ;;
+        esac
+        count=$((count + 1))
+        if [[ "$value" =~ ^[0-9a-f]{40}$ ]]; then
+            pass "pins.env $key is a 40-character lowercase SHA"
+        else
+            fail "pins.env $key is not a 40-character lowercase SHA: [$value]"
+        fi
+    done < <(grep -E '^[A-Za-z0-9_]+_SHA=' "$pins" || true)
+    if [ "$count" -eq 0 ]; then
+        fail "pins.env has at least one *_SHA key"
+    fi
+    if ! grep -qE '^SUSFS_BACKPORT_SHA=' "$pins"; then
+        fail "pins.env pins SUSFS_BACKPORT_SHA"
+    fi
+}
+
+test_repack_boot_verify() {
+    local template="$ROOT_DIR/work/boot-a-template.img"
+    local kernel="$TMP_DIR/template-kernel.img"
+    local out="$TMP_DIR/template-repacked.img"
+    local output status
+    if [ ! -f "$template" ]; then
+        skip "repack-boot --verify round-trips the template (work/boot-a-template.img is absent)"
+        return 0
+    fi
+    if ! extract_kernel "$template" "$kernel"; then
+        fail "repack-boot --verify reads the template kernel"
+        return 0
+    fi
+    status=0
+    output="$(python3 "$ROOT_DIR/scripts/repack-boot.py" --template "$template" --kernel "$kernel" --out "$out" --verify 2>&1)" || status=$?
+    if [ "$status" -ne 0 ]; then
+        fail "repack-boot --verify round-trips the template ($output)"
+        return 0
+    fi
+    if cmp -s "$template" "$out"; then
+        pass "repack-boot --verify round-trips the template"
+    else
+        fail "repack-boot --verify output differs from the template"
+    fi
+}
+
 main() {
     require_command git
+    require_command python3
     test_config_symbol
     test_config_value_from_line
     test_config_value
     test_verify_pins_mismatch
     test_abi_symvers
+    test_fragment_options
+    test_pins_env_shas
+    test_repack_boot_verify
     printf '\n%d passed, %d failed, %d skipped\n' "$PASS" "$FAIL" "$SKIP"
     [ "$FAIL" -eq 0 ]
 }
