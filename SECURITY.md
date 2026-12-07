@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-No release is published yet. Once 0.1.0 ships, only the latest tagged release and the current `master` branch receive security fixes. A build that did not pass `make gate` is not supported.
+No release is published yet. Once the first tagged release ships, only the latest tagged release and the current `master` branch receive security fixes. A build that did not pass `make gate` is not supported.
 
 ## Reporting a vulnerability
 

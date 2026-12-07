@@ -9,11 +9,11 @@ The device is a 5.4 QGKI kernel, not a GKI kernel. Upstream KernelSU dropped non
 
 ## Decision
 
-Build the root manager from BakaSU, pinned to `v4.2.0-rc3` at a full commit SHA, and integrate the SUSFS `kernel-5.4` patchset into the kernel tree. Do not use upstream KernelSU for this device.
+Build the root manager from BakaSU, pinned to `main` at `8b98ae9133db451b18069e162fd888742f7d2dd3`, and integrate the SUSFS `kernel-5.4` patchset into the kernel tree. Do not use upstream KernelSU for this device.
 
 ## Consequences
 
-- BakaSU provides the manager and the non-GKI kernel hooks; SUSFS provides the kernel-side hiding.
-- The integration depends on BakaSU's `kernel/setup.sh` and on a patch port that must be re-checked whenever BakaSU or the kernel moves.
+- BakaSU provides the manager and the non-GKI kernel hooks, including the eight KernelSU inline-hook call sites the build enforces; SUSFS provides the kernel-side hiding.
+- `scripts/integrate.sh` wires BakaSU's KernelSU tree into `drivers/kernelsu` itself rather than running BakaSU `kernel/setup.sh`; the patch port must be re-checked whenever BakaSU or the kernel moves.
 - BakaSU is GPL-3.0. Redistribution has to keep its source and license available.
-- A BakaSU release-candidate tag is a moving risk; the commit SHA, not the tag name, is the build authority.
+- A branch head such as `main` is a moving risk; the commit SHA, not the branch name, is the build authority.

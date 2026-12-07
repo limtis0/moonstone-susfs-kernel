@@ -14,13 +14,14 @@ sudo apt-get install -y git curl zip unzip jq ccache bc bison flex libssl-dev li
 
 ## Sources
 
-`scripts/fetch.sh` reads `pins.env` and clones each source into `work/`:
+`pins.env` names the pinned sources. `scripts/fetch.sh` clones the kernel, BakaSU, SUSFS, AnyKernel3 and toolchain into `work/`; `scripts/integrate.sh` fetches the SUSFS backport through `scripts/fetch-susfs-backport.sh` into `work/susfs-backport` when it runs.
 
 | Source | Ref | SHA |
 |---|---|---|
 | crDroid SM6375 kernel | `14.0` | `42e99ef7fcd885b2e8c2ebbc7e0c700f1294c52d` |
-| BakaSU | `v4.2.0-rc3` | `239e1e8871b8fcd51a6e5b3002e0ba522fdd99fb` |
+| BakaSU | `main` | `8b98ae9133db451b18069e162fd888742f7d2dd3` |
 | SUSFS | `kernel-5.4` | `76affd70abf61d77feb0a132f61365d6848505df` |
+| SUSFS 2.4.0 5.4 backport | `master` | `590a3c4b3e19b035f111bac492d22eddd46fbad8` |
 | AnyKernel3 | `master` | `41f04bdb4ee30a44e429c2c1131d5e8bb32b15f1` |
 | Android clang 6877366 | `11.0` | `730a4d0dc0bad4a69ce02382daecdebc126c0a7c` |
 
@@ -40,11 +41,10 @@ make fetch
 make verify-checkouts
 make integrate
 make build
-make gate
 make package
 ```
 
-`make all` runs the same sequence. Each stage can be run alone once its prerequisites exist.
+`make all` runs the same sequence. `make gate` is a separate stage and is not part of that sequence. Each stage can be run alone once its prerequisites exist.
 
 ### verify-pins
 
@@ -68,7 +68,7 @@ Uses `moonstone_defconfig`, applies `configs/moonstone_susfs.fragment`, runs `ol
 
 ### gate
 
-Compares the result with `configs/abi-baseline.json`. A failure stops the pipeline before packaging.
+Compares the result with `configs/abi-baseline.json`. The stage is not part of `make`; run it after the build. A failure means the package must not be flashed or released.
 
 ### package
 
@@ -109,7 +109,7 @@ The kernel-side SUSFS series is maintained in `limtis0/susfs-240-qgki54`, not in
 
 When the kernel pin moves to 5.4.259, re-test the series. If a hunk no longer applies, rebase it in the backport repository, raise its pin in `pins.env`, and re-run `make integrate`.
 
-BakaSU's KernelSU tree is installed by its own `setup.sh`; the separate SUSFS KernelSU patch is not applied here because BakaSU already carries SUSFS support.
+`scripts/integrate.sh` wires BakaSU's KernelSU tree into `drivers/kernelsu` itself; BakaSU `kernel/setup.sh` is not used. The separate SUSFS KernelSU patch is not applied because BakaSU already carries SUSFS support.
 
 ## Lint and tests
 

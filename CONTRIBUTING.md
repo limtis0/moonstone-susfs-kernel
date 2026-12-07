@@ -57,7 +57,7 @@ Use the existing assertion helpers and keep the output in TAP-like `ok` / `not o
 
 ## Documentation
 
-- `README.md` is the entry point and status table.
+- `README.md` is the entry point: project description and build guide.
 - `docs/BUILD.md`, `INSTALL.md`, `ROLLBACK.md`, `ABI.md` and `FAQ.md` are user-facing.
 - `docs/ARCHITECTURE.md` explains the pipeline and invariants.
 - `docs/PINS.md` explains pin state and the kernel blocker.

@@ -33,13 +33,14 @@ fetch ───────> work/kernel, work/bakasu, work/susfs,
 verify-checkouts ──> checkout HEADs and clang 11.0.2
    |
    v
-integrate ──> kernel tree with KernelSU, fs/susfs.c and the SUSFS patches
+integrate ──> fetches work/susfs-backport; kernel tree with KernelSU,
+   |           fs/susfs.c and the SUSFS patches
    |
    v
 build ──────> work/out/arch/arm64/boot/Image and work/out/.config
    |
    v
-gate ───────> pass or stop; no package is produced on failure
+gate ───────> pass or stop; a failed image is not released
    |
    v
 package ────> dist/moonstone-susfs-<version>-ak3.zip
@@ -70,7 +71,7 @@ package ────> dist/moonstone-susfs-<version>-ak3.zip
 3. Clones BakaSU at `BAKASU_SHA` into `KernelSU/` and wires `drivers/kernelsu`, `drivers/Makefile` and `drivers/Kconfig` itself; BakaSU `kernel/setup.sh` is not used because its `sed`, `grep -P` and `realpath --` calls fail on a macOS host.
 4. Runs the pinned `limtis0/susfs-240-qgki54` series through its `scripts/apply.sh`, which applies the SUSFS 2.4.0 kernel patches and copies `fs/susfs.c`, `include/linux/susfs.h` and `include/linux/susfs_def.h`.
 5. Stops on any patch reject.
-6. Checks that the sources report SUSFS 2.4.0, that `fs/Makefile` builds `susfs.o`, and that all seven KernelSU hook sites exist.
+6. Checks that the sources report SUSFS 2.4.0, that `fs/Makefile` builds `susfs.o`, and that all eight KernelSU hook sites exist.
 
 BakaSU has SUSFS support in the manager, but the kernel still needs these patches and `CONFIG_KSU_SUSFS`.
 
@@ -89,7 +90,7 @@ BakaSU has SUSFS support in the manager, but the kernel still needs these patche
 - `vermagic` from a built module
 - vendor symbol CRCs from `configs/vendor-symvers.json`
 
-The gate fails closed. A failure means the image is not packaged and never reaches a release.
+The gate fails closed. A failure means the image must not be flashed or released.
 
 ### package
 

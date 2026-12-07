@@ -9,7 +9,7 @@ The vendor modules are built against the stock 5.4.259 QGKI kernel with full LTO
 
 ## Decision
 
-`make gate` is mandatory and fails closed. It compares the pinned kernel SHA, the required config values, `make kernelrelease`, `linux_banner` and module `vermagic` with `configs/abi-baseline.json`. No package and no release are produced on failure.
+`make gate` is mandatory and fails closed. It compares the pinned kernel SHA, the required config values, `make kernelrelease`, `linux_banner` and module `vermagic` with `configs/abi-baseline.json`. No release is produced from an image that fails it.
 
 ## Consequences
 

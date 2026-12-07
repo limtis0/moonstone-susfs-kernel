@@ -103,7 +103,7 @@ The exact source commit that produced the stock kernel is not pinned yet. Until 
 | Boots, no audio | Module ABI mismatch or missing vendor module load |
 | Boots, no camera | Module ABI mismatch |
 | Bootloop before UI | Kernel release, LTO or CFI mismatch |
-| KernelSU missing | `CONFIG_KSU` not enabled or BakaSU setup not applied |
+| KernelSU missing | `CONFIG_KSU` not enabled or the BakaSU tree not wired into `drivers/kernelsu` |
 | SUSFS missing | `CONFIG_KSU_SUSFS` not enabled or the SUSFS patch not applied |
 | Gate fails on `kernelrelease` | Kernel source is not the pinned 5.4.259 tree |
 | Gate fails on `CONFIG_*` | Fragment or defconfig changed a baseline option |

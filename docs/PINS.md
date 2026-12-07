@@ -21,8 +21,9 @@ Each source has a `*_REPO`, `*_REF` and `*_SHA`. The `*_REF` is a hint used to f
 | Source | Repository | Ref | SHA | State |
 |---|---|---|---|---|
 | crDroid SM6375 kernel | `crdroidandroid/android_kernel_xiaomi_sm6375` | `14.0` | `42e99ef7fcd885b2e8c2ebbc7e0c700f1294c52d` | Provisional, reports 5.4.283 |
-| BakaSU | `Baka-SU/BakaSU` | `v4.2.0-rc3` | `239e1e8871b8fcd51a6e5b3002e0ba522fdd99fb` | Pinned |
+| BakaSU | `Baka-SU/BakaSU` | `main` | `8b98ae9133db451b18069e162fd888742f7d2dd3` | Pinned |
 | SUSFS | `simonpunk/susfs4ksu` | `kernel-5.4` | `76affd70abf61d77feb0a132f61365d6848505df` | Pinned |
+| SUSFS 2.4.0 5.4 backport | `limtis0/susfs-240-qgki54` | `master` | `590a3c4b3e19b035f111bac492d22eddd46fbad8` | Pinned |
 | AnyKernel3 | `osm0sis/AnyKernel3` | `master` | `41f04bdb4ee30a44e429c2c1131d5e8bb32b15f1` | Pinned |
 | Android clang 6877366 | `prorooter007/android_prebuilts_clang_host_linux-x86_clang-6877366` | `11.0` | `730a4d0dc0bad4a69ce02382daecdebc126c0a7c` | Pinned, clang 11.0.2 |
 
