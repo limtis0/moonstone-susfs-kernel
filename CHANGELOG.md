@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- ABI baseline re-baselined to the shipped kernel: `5.4.283~positron`, `42e99ef7f`, vermagic `5.4.283~positron SMP preempt mod_unload modversions aarch64`.
+- The stock `5.4.259` vendor modules cannot load into this kernel and are not used; three config symbols are modules, all TCP congestion controls. The 1,485 vendor symbol CRCs stay a report.
+- `docs/ABI.md`, `docs/PINS.md`, `docs/FAQ.md`, `docs/BUILD.md`, `docs/INSTALL.md`, `docs/ROLLBACK.md` and ADR 0003 rewritten to describe the kernel pair instead of an unpublishable stock source.
+
 ## 0.3.0
 
 - WireGuard `v1.0.20220627` built into the kernel from `wireguard-linux-compat`.
@@ -17,4 +23,4 @@
 - AnyKernel3 packaging with `build-info.json` and SHA-256 checksums; `scripts/package-boot.sh` adds a byte-exact boot image round-trip check.
 - ABI gate for kernel release, `linux_banner`, required config, kernel SHA and module vermagic; vendor CRC gate covers 1,485 symbols from 39 QGKI modules.
 - `tests/device-check.sh` verifies the kernel, KernelSU and SUSFS surfaces; tests cover config parsing, pin validation and boot image repacking.
-- CI runs lint and tests with SHA-pinned actions; kernel builds are manual until the ABI baseline is pinned.
+- CI runs lint and tests with SHA-pinned actions; kernel builds are manual.
