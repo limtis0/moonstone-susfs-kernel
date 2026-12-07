@@ -46,7 +46,8 @@ package:
 
 lint:
 	shellcheck scripts/*.sh scripts/lib/*.sh tests/run.sh tests/device-check.sh
-	shfmt -d -i 4 -ci scripts/*.sh scripts/lib/*.sh tests/run.sh tests/device-check.sh
+	shellcheck -e SC2289 anykernel/anykernel.sh
+	shfmt -d -i 4 -ci scripts/*.sh scripts/lib/*.sh tests/run.sh tests/device-check.sh anykernel/anykernel.sh
 	yamllint -c .yamllint .github/workflows
 	jq empty configs/*.json
 	python3 -m py_compile scripts/tools/*.py
