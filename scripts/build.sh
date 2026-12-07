@@ -59,6 +59,7 @@ configure_kernel() {
     kernel_make "$DEFCONFIG"
     apply_config_fragment
     kernel_make olddefconfig
+    kernel_make -j1 headers
 }
 
 build_kernel() {
