@@ -3,6 +3,7 @@
 ## Ground rules
 
 - No comments in YAML, Makefile, shell or configuration files. Markdown prose may be commented normally.
+- Documentation is no-fluff, minimal and information-rich: facts, commands, paths, versions, SHAs and limits only.
 - Use four-space indentation in shell and YAML where practical. The Makefile uses tabs for recipes.
 - Never add a moving branch as a build authority. Every external source is pinned by a full commit SHA in `pins.env`.
 - Do not commit `work/`, `dist/`, build output, zips, images or caches.
