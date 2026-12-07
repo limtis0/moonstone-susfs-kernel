@@ -16,16 +16,16 @@ supported.vendorpatchlevels=
 '; }
 
 boot_attributes() {
-    set_perm_recursive 0 0 755 644 $RAMDISK/*;
-    set_perm_recursive 0 0 750 750 $RAMDISK/init* $RAMDISK/sbin;
+    set_perm_recursive 0 0 755 644 "$RAMDISK"/*
+    set_perm_recursive 0 0 750 750 "$RAMDISK"/init* "$RAMDISK"/sbin
 }
 
-BLOCK=boot;
-IS_SLOT_DEVICE=1;
-RAMDISK_COMPRESSION=auto;
-PATCH_VBMETA_FLAG=0;
+export BLOCK=boot
+export IS_SLOT_DEVICE=1
+export RAMDISK_COMPRESSION=auto
+export PATCH_VBMETA_FLAG=0
 
-. tools/ak3-core.sh;
+. tools/ak3-core.sh
 
-dump_boot;
-write_boot;
+dump_boot
+write_boot
