@@ -25,7 +25,7 @@ sudo apt-get install -y git curl zip unzip jq ccache bc bison flex libssl-dev li
 | AnyKernel3 | `master` | `41f04bdb4ee30a44e429c2c1131d5e8bb32b15f1` |
 | Android clang 6877366 | `11.0` | `730a4d0dc0bad4a69ce02382daecdebc126c0a7c` |
 
-The kernel pin is provisional: it is the current `14.0` head, which reports 5.4.283, not the stock 5.4.259. The ABI gate will fail until the exact stock source commit is pinned. See [PINS.md](PINS.md).
+The kernel pin is the crDroid `14.0` head, which reports 5.4.283. The stock 5.4.259 source commit was never published; the gate describes this source. See [PINS.md](PINS.md) and [ABI.md](ABI.md).
 
 ## Stages
 
@@ -107,7 +107,7 @@ CC="ccache clang" HOSTCC="ccache gcc" make build
 
 The kernel-side SUSFS series is maintained in `limtis0/susfs-240-qgki54`, not in this repository. It is generated against 5.4.283 on the current branch; a different kernel pin means running its `tests/smoke.sh` against the new tree and rebasing the series there. Any reject inside `make integrate` stops the build.
 
-When the kernel pin moves to 5.4.259, re-test the series. If a hunk no longer applies, rebase it in the backport repository, raise its pin in `pins.env`, and re-run `make integrate`.
+When the kernel pin moves, re-test the series. If a hunk no longer applies, rebase it in the backport repository, raise its pin in `pins.env`, and re-run `make integrate`.
 
 `scripts/integrate.sh` wires BakaSU's KernelSU tree into `drivers/kernelsu` itself; BakaSU `kernel/setup.sh` is not used. The separate SUSFS KernelSU patch is not applied because BakaSU already carries SUSFS support.
 
@@ -122,4 +122,4 @@ make test
 
 ## ABI failures
 
-If `make gate` fails, do not flash the image. Read [ABI.md](ABI.md), compare the built `.config` with the baseline and confirm the pinned kernel commit. The usual cause is a source pin that is not the stock 5.4.259 tree.
+If `make gate` fails, do not flash the image. Read [ABI.md](ABI.md), compare the built `.config` with the baseline and confirm the pinned kernel commit. The usual cause is a source pin that does not match the baseline.

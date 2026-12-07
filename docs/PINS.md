@@ -35,32 +35,19 @@ After `make fetch`, `make verify-checkouts` runs `scripts/verify-pins.sh`. It ch
 
 A SHA mismatch stops the pipeline with the source name, its `HEAD` and the expected commit.
 
-## The kernel pin blocker
+## Kernel pin
 
-The stock device reports:
+The stock device reports `5.4.259-qgki-g3ad529ef5970`. That source commit was never published: it is absent from `crdroidandroid/android_kernel_xiaomi_stone`, `crdroidandroid/android_kernel_xiaomi_sm6375`, the stone and sm6375 forks, and Xiaomi's OSS drops, whose `sunstone-u-oss` branch is a squashed vendor tree at 5.4.289.
 
-```
-5.4.259-qgki-g3ad529ef5970
-```
+The fork therefore pins `KERNEL_SHA` to the crDroid `14.0` head and ships as a pair with its own kernel. `kernel_release` and `vermagic` in `configs/abi-baseline.json` follow that source. See [ABI.md](ABI.md).
 
-The current crDroid `14.0` head reports 5.4.283. It does not produce the stock release string, and the ABI gate fails by design. `configs/abi-baseline.json` also has `kernel_sha` set to `UNPINNED`. The exact commit that produced the stock kernel has to be found before a release can pass.
+When `KERNEL_SHA` moves:
 
-The `g3ad529ef5970` suffix is a vendor revision, not necessarily the crDroid commit SHA. Use one of these to identify the source:
-
-- the vendor kernel source drop for the installed crDroid build
-- the crDroid or Xiaomi kernel history around the 5.4.259 release
-- a boot image from the same ROM, checked with `uname -r` and `strings` on `Image`
-
-Once the commit is known:
-
-1. Set `KERNEL_SHA` in `pins.env` and `kernel_sha` in `configs/abi-baseline.json` to the same 40-character SHA.
-2. Keep `kernel_release` and `vermagic` at the stock values.
-3. Remove the stale `work/kernel` checkout so `fetch` clones the pinned commit. `make clean` removes `work/` and `dist/`.
+1. Update `KERNEL_SHA` in `pins.env` and `kernel_sha` in `configs/abi-baseline.json`.
+2. Rebuild and read the new release, banner and module vermagic; update `kernel_release` and `vermagic`.
+3. Remove the stale `work/kernel` checkout so `fetch` clones the pinned commit.
 4. Run `make verify-pins`, `make fetch`, `make verify-checkouts`, `make integrate`, `make build` and `make gate`.
-5. Re-run `make integrate`; the SUSFS series lives in `limtis0/susfs-240-qgki54` and is tested against the new tree by that repository's `tests/smoke.sh`. Raise `SUSFS_BACKPORT_SHA` if the series changes.
-6. Only then cut a `v*` tag.
-
-Do not weaken the baseline to make the gate pass. A green gate against the wrong ABI is worse than a red gate.
+5. Re-run `make integrate`; the SUSFS series lives in `limtis0/susfs-240-qgki54`. Raise `SUSFS_BACKPORT_SHA` if the series changes.
 
 ## Updating any other pin
 

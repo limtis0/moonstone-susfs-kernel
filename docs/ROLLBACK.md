@@ -27,7 +27,7 @@ fastboot reboot
 
 Replace `boot_a` with `boot_b` when restoring slot `b`.
 
-The image must match the installed crDroid build and the stock 5.4.259 kernel family. A boot image from another ROM version can boot and then fail to load vendor modules.
+The image must belong to the same crDroid build. A boot image from another ROM version can boot and then mismatch the installed vendor ramdisk.
 
 ## Restore from a recovery
 

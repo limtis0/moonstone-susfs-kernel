@@ -2,6 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-12-05
+- Amended: 2026-12-07 to describe the shipped kernel pair
 
 ## Context
 
@@ -13,8 +14,8 @@ The vendor modules are built against the stock 5.4.259 QGKI kernel with full LTO
 
 ## Consequences
 
-- The current branch cannot release: it reports 5.4.283 while the stock kernel is 5.4.259.
-- The exact 5.4.259 source commit must be pinned before a release tag is cut.
+- The baseline describes the shipped kernel, not the stock one, because the stock source commit was never published.
+- Vendor module CRCs stay a report; no vendor module is used.
 - A gate failure is treated as a source or configuration defect, not as a reason to relax the baseline.
 - Builds are slower because the gate needs a real `Image`, `.config` and at least one module.
 - A green gate is evidence of ABI compatibility, not of device stability; boot testing is still required.

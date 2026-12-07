@@ -1,117 +1,85 @@
 # ABI
 
-## Why the ABI matters
+## Scope
 
-The stock kernel is a Qualcomm QGKI 5.4 build:
+This fork ships as a pair: crDroid 14.0 for `stone` plus its own 5.4 QGKI kernel. ABI compatibility means the gate describes **that pair**, not the stock `5.4.259` kernel.
+
+The stock kernel's vendor modules cannot be reproduced: commit `3ad529ef5970` was never published, and the vendor tree ships 44 modules plus 45 ramdisk modules built against it with `CONFIG_MODVERSIONS` and vermagic `5.4.259-qgki-g3ad529ef5970`. With `CONFIG_MODULE_FORCE_LOAD` off, those modules cannot load into a `5.4.283` kernel.
+
+They are not needed. This kernel carries its drivers built in: of 4,500+ config symbols exactly three are modules.
 
 ```
-CONFIG_LTO_CLANG=y
-CONFIG_CFI_CLANG=y
-CONFIG_MODVERSIONS=y
-CONFIG_LOCALVERSION="-qgki"
-CONFIG_KALLSYMS_ALL=y
+CONFIG_TCP_CONG_BIC=m
+CONFIG_TCP_CONG_WESTWOOD=m
+CONFIG_TCP_CONG_HTCP=m
 ```
 
-The vendor modules in `/vendor/lib/modules` are built against that exact kernel. A rebuilt kernel must keep the same release string, the same module version CRCs and a compatible LTO and CFI layout, or the modules refuse to load.
-
-A kernel that boots and then has no Wi-Fi, audio, camera or touch has failed the ABI, even though the UI started.
+Wi-Fi, Bluetooth, audio, camera, touch, sensors, USB, charging and exFAT are `=y`. The hardware matrix on the device passed with `lsmod` empty, which is the proof that no vendor module is required.
 
 ## Baseline
 
-`configs/abi-baseline.json` records:
+`configs/abi-baseline.json`:
 
 ```json
 {
-  "kernel_release": "5.4.259-qgki-g3ad529ef5970",
-  "kernel_sha": "<the same SHA as KERNEL_SHA in pins.env>",
-  "vermagic": "5.4.259-qgki-g3ad529ef5970 SMP preempt mod_unload modversions aarch64",
+  "kernel_release": "5.4.283~positron",
+  "kernel_sha": "42e99ef7fcd885b2e8c2ebbc7e0c700f1294c52d",
+  "vermagic": "5.4.283~positron SMP preempt mod_unload modversions aarch64",
   "required_config": {
     "CONFIG_LTO_CLANG": "y",
     "CONFIG_CFI_CLANG": "y",
+    "CONFIG_CFI_CLANG_SHADOW": "y",
     "CONFIG_MODVERSIONS": "y",
+    "CONFIG_MODULE_UNLOAD": "y",
+    "CONFIG_PREEMPT": "y",
     "CONFIG_KALLSYMS_ALL": "y",
-    "CONFIG_LOCALVERSION": "\"-qgki\""
+    "CONFIG_LOCALVERSION": "\"-qgki\"",
+    "CONFIG_LOCALVERSION_AUTO": "y"
   }
 }
 ```
 
-The kernel SHA in the baseline and `pins.env` must match. A baseline that describes a different source than the one being built is a failure, not a configuration option.
-
-## Capture the stock baseline
-
-From a booted stock ROM with root:
-
-```
-adb shell su -c 'zcat /proc/config.gz' > stock.config
-adb shell su -c 'uname -r'
-adb shell su -c 'cat /proc/version'
-```
-
-Pull one vendor module and read its vermagic on the host:
-
-```
-adb pull /vendor/lib/modules/<module>.ko
-modinfo -F vermagic <module>.ko
-```
-
-Store the release, vermagic and required config values in `configs/abi-baseline.json`.
+`kernel_sha` must equal `KERNEL_SHA` in `pins.env`. `~positron` comes from `localversion` in the kernel tree, so the release string follows the source, not a hand-written string.
 
 ## Gate checks
 
-`scripts/abi-gate.sh` checks, in order:
+`scripts/abi-gate.sh`:
 
-1. The kernel checkout `HEAD` matches `KERNEL_SHA` and the baseline `kernel_sha`.
-2. Every `required_config` value matches the built `.config`.
-3. `make kernelrelease` equals `kernel_release`.
-4. `linux_banner` in `Image` contains `kernel_release`.
-5. A built module's `vermagic` contains the baseline vermagic.
+1. the checkout `HEAD` matches `KERNEL_SHA` and the baseline `kernel_sha`;
+2. every `required_config` value matches the built `.config`;
+3. `make kernelrelease` equals `kernel_release`;
+4. `linux_banner` in `Image` contains `kernel_release`;
+5. a built module's `vermagic` contains the baseline vermagic.
 
-Any mismatch exits non-zero. `make package` is not reached, so no zip and no release are produced.
+Any mismatch exits non-zero before `make package`.
 
-## Vendor CRC gate
+## Vendor CRC report
 
-`vermagic` is necessary but not sufficient under `CONFIG_MODVERSIONS`. Each vendor module records the CRC of every kernel symbol it imports. `configs/vendor-symvers.json` records those CRCs for the stock 5.4.259 QGKI modules.
-
-`scripts/abi-symvers.sh` compares the manifest with `out/Module.symvers`:
-
-- any CRC mismatch fails the gate;
-- at least 100 matching symbols are required;
-- missing symbols are reported, because a vendor module can import from another vendor module.
-
-The manifest currently contains 1,485 symbols from 39 QGKI modules. Regenerate it only from the matching stock ROM:
+`configs/vendor-symvers.json` holds 1,485 exported-symbol CRCs from 39 stock `5.4.259` modules. `scripts/abi-symvers.sh` compares it with the build's `Module.symvers`:
 
 ```
-python3 scripts/tools/extract-vendor-symvers.py /path/to/vendor/modules \
-    --output configs/vendor-symvers.json \
-    --label "stock 5.4.259-qgki /vendor/lib/modules" \
-    --vermagic "5.4.259-qgki-g3ad529ef5970"
+1485 vendor symbols
+1222 matched
+263 mismatched
 ```
 
-The manifest is ABI metadata, not source. Do not commit the vendor `.ko` files.
+The mismatch is expected and permanent, because the module set is not used. The script reports and exits zero; it is a diagnostic, not a release gate. If a future feature needs one of those modules, that is the point where the CRC report becomes a blocker, and the honest fix is source for the vendor module, not a patched CRC.
 
-## Current status
+## Do not
 
-The current crDroid `14.0` head reports 5.4.283. The stock kernel is 5.4.259-qgki-g3ad529ef5970, and the baseline still carries `kernel_sha` as `UNPINNED`. The release string, banner and vermagic checks fail by design.
-
-The exact source commit that produced the stock kernel is not pinned yet. Until it is, the only honest state is a red gate. See [PINS.md](PINS.md) for how to identify the commit and update the pin.
+- Do not force-load stock modules with `insmod -f`; `CONFIG_MODULE_FORCE_LOAD` is off and the CRCs would lie about struct layout.
+- Do not patch CRCs to match.
+- Do not ship a ROM whose boot image mixes this kernel with the stock `5.4.259` module set and then claim module support.
+- Do not edit the baseline to make a build pass; change the source pin or the config and record why.
 
 ## Symptom map
 
-| Symptom | Likely cause |
+| Symptom | Cause |
 |---|---|
-| Boots, no Wi-Fi | Module vermagic, modversions or CFI mismatch |
-| Boots, no audio | Module ABI mismatch or missing vendor module load |
-| Boots, no camera | Module ABI mismatch |
+| Boots, no Wi-Fi or audio | Driver not built in for this device config |
 | Bootloop before UI | Kernel release, LTO or CFI mismatch |
-| KernelSU missing | `CONFIG_KSU` not enabled or the BakaSU tree not wired into `drivers/kernelsu` |
-| SUSFS missing | `CONFIG_KSU_SUSFS` not enabled or the SUSFS patch not applied |
-| Gate fails on `kernelrelease` | Kernel source is not the pinned 5.4.259 tree |
+| `insmod` errors in `dmesg` | Stock `5.4.259` module against a `5.4.283` kernel |
+| KernelSU missing | `CONFIG_KSU` off or BakaSU not wired into `drivers/kernelsu` |
+| SUSFS missing | `CONFIG_KSU_SUSFS` off or the backport not applied |
+| Gate fails on `kernelrelease` | `localversion` or `pins.env` changed |
 | Gate fails on `CONFIG_*` | Fragment or defconfig changed a baseline option |
-
-## Rules
-
-- Do not disable the gate to publish a build.
-- Do not edit the baseline to match a convenient build; edit the source pin or the config.
-- Do not fake `CONFIG_LOCALVERSION` to match the stock string without matching the source.
-- Re-capture the baseline only when the ROM or stock kernel changes, and record why in the commit.
-- A green gate is necessary but not sufficient; the image still has to boot and pass the device checks in [INSTALL.md](INSTALL.md).

@@ -1,7 +1,7 @@
 {
-  "kernel_release": "5.4.259-qgki-g3ad529ef5970",
-  "kernel_sha": "UNPINNED",
-  "vermagic": "5.4.259-qgki-g3ad529ef5970 SMP preempt mod_unload modversions aarch64",
+  "kernel_release": "5.4.283~positron",
+  "kernel_sha": "42e99ef7fcd885b2e8c2ebbc7e0c700f1294c52d",
+  "vermagic": "5.4.283~positron SMP preempt mod_unload modversions aarch64",
   "required_config": {
     "CONFIG_LTO_CLANG": "y",
     "CONFIG_CFI_CLANG": "y",

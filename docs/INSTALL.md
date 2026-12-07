@@ -9,7 +9,7 @@ It is not a KernelSU module. Do not install it from the KernelSU manager's Modul
 ## Requirements
 
 - POCO X5 5G or Redmi Note 12 5G (`moonstone` / `stone`).
-- crDroid 10.11 based on Android 14, with the stock 5.4.259-qgki kernel family.
+- crDroid 10.11 on Android 14, any 5.4 QGKI kernel. This package installs `5.4.283~positron`.
 - Unlocked bootloader.
 - `adb` and `fastboot` working on the host.
 - A recovery or a kernel manager that can flash AnyKernel3 zips.

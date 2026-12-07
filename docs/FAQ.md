@@ -1,12 +1,12 @@
 # FAQ
 
-## Why is there no release yet?
+## Does the kernel match the stock vendor modules?
 
-The ABI gate fails. The current branch reports Linux 5.4.283, while the stock kernel is 5.4.259-qgki-g3ad529ef5970. Releasing a 5.4.283 build would ship a kernel whose vendor modules are not the ones the ROM was built against. The exact 5.4.259 source commit has to be pinned first.
+No. The vendor modules are built for `5.4.259-qgki-g3ad529ef5970`, whose source was never published. This kernel is `5.4.283~positron` and carries its drivers built in: only three config symbols are modules, all TCP congestion controls. See [ABI.md](ABI.md).
 
-## Why does the build fail today?
+## Why does `make gate` describe 5.4.283 and not 5.4.259?
 
-Not because of the build scripts. `make gate` stops on the kernel release and banner checks because `pins.env` points at the `14.0` head, which is 5.4.283. See [PINS.md](PINS.md) and [ABI.md](ABI.md).
+Because the gate describes the shipped pair. Pinning it to a kernel whose source does not exist would fail by construction. See [PINS.md](PINS.md).
 
 ## Is the zip a KernelSU module?
 
@@ -34,11 +34,11 @@ The boot image contains the device ramdisk and vendor data. AnyKernel3 patches t
 
 ## Why is the ABI gate mandatory?
 
-A kernel can boot and still lose Wi-Fi, audio, camera or touch because the vendor modules no longer match. The gate refuses to publish that image. A red gate is cheaper than a broken phone.
+A kernel can boot and still differ from what the release describes. The gate compares the pinned source, the required config, the release string, the banner and the module vermagic with `configs/abi-baseline.json` and refuses to package on a mismatch.
 
-## Is 5.4.283 close enough to 5.4.259?
+## Does 5.4.283 break the stock vendor modules?
 
-No. The release string, module version CRCs and LTO/CFI layout are part of the ABI. A nearby version is still a different ABI.
+Those modules cannot load, and nothing needs them. This kernel is self-contained: only three config symbols are modules, and the hardware matrix passed with no module loaded. See [ABI.md](ABI.md).
 
 ## Why `JOBS=2`?
 

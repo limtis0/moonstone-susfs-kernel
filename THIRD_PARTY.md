@@ -5,7 +5,7 @@ This project builds on and redistributes work from other projects. Their license
 | Component | Pin | License | How it is used |
 |---|---|---|---|
 | crDroid Android SM6375 kernel | `42e99ef7fcd885b2e8c2ebbc7e0c700f1294c52d` | GPL-2.0 | Kernel source tree |
-| Linux kernel | 5.4.259 stock family | GPL-2.0 | Kernel source and `Image` |
+| Linux kernel | crDroid 14.0 head, 5.4.283 | GPL-2.0 | Kernel source and `Image` |
 | BakaSU | `8b98ae9133db451b18069e162fd888742f7d2dd3` | GPL-3.0 | KernelSU fork and manager support |
 | SUSFS | `76affd70abf61d77feb0a132f61365d6848505df` | GPL-3.0 | Kernel hiding patches and userspace tool |
 | SUSFS 2.4.0 5.4 backport | `590a3c4b3e19b035f111bac492d22eddd46fbad8` | GPL-2.0 | SUSFS 2.4.0 kernel series and vendored sources for 5.4 |
