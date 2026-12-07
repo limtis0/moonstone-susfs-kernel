@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0
+
+- WireGuard `v1.0.20220627` built into the kernel from `wireguard-linux-compat`.
+- BBR, `fq` and `fq_codel` available as runtime opt-in; cubic remains the default.
+- bq25890 `charge_control_start_threshold` / `charge_control_end_threshold` for 80/75% charging, with battery-capacity notifier and stop/start workqueue.
+
 ## 0.2.0
 
 - SUSFS 2.4.0 for Linux 5.4 through the pinned `limtis0/susfs-240-qgki54` backport: core, eight KernelSU hook sites, SELinux hide and AVC spoofing, build-time kallsyms removal and `/proc/cmdline` spoofing.
