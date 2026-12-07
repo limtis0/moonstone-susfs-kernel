@@ -63,7 +63,7 @@ Any mismatch exits non-zero before `make package`.
 263 mismatched
 ```
 
-The mismatch is expected and permanent, because the module set is not used. The script reports and exits zero; it is a diagnostic, not a release gate. If a future feature needs one of those modules, that is the point where the CRC report becomes a blocker, and the honest fix is source for the vendor module, not a patched CRC.
+The mismatch is expected and permanent, because the module set is not used. The script reports and exits zero; it is a diagnostic, not a release gate. `ABI_STRICT=1` makes it fail on any mismatch, and `ABI_MIN_MATCHED` raises the required match count for a strict run. If a future feature needs one of those modules, that is the point where the CRC report becomes a blocker, and the honest fix is source for the vendor module, not a patched CRC.
 
 ## Do not
 

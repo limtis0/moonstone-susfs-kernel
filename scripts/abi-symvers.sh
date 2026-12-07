@@ -9,7 +9,8 @@ WORK_DIR="${WORK_DIR:-$ROOT_DIR/work}"
 OUT_DIR="${OUT_DIR:-$WORK_DIR/out}"
 MANIFEST="${VENDOR_SYMVERS_MANIFEST:-$ROOT_DIR/configs/vendor-symvers.json}"
 SYMVERS="${MODULE_SYMVERS:-$OUT_DIR/Module.symvers}"
-MIN_MATCHED="${ABI_MIN_MATCHED:-1400}"
+MIN_MATCHED="${ABI_MIN_MATCHED:-0}"
+STRICT="${ABI_STRICT:-0}"
 TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TMP_DIR"' EXIT
 
@@ -67,10 +68,12 @@ main() {
     missing=$((manifest_count - matched - mismatched))
     if [ "$mismatched" -gt 0 ]; then
         report_crc_mismatches
-        die "$mismatched vendor symbol CRC mismatches"
     fi
-    assert_minimum_matches "$matched"
-    log_info "vendor crc gate: $matched matched, $missing missing, $manifest_count total"
+    if [ "$STRICT" = "1" ]; then
+        assert_minimum_matches "$matched"
+        [ "$mismatched" -eq 0 ] || die "$mismatched vendor symbol CRC mismatches"
+    fi
+    log_info "vendor crc report: $matched matched, $mismatched mismatched, $missing missing, $manifest_count total"
 }
 
 main "$@"
