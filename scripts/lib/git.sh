@@ -17,15 +17,6 @@ clone_commit() {
     git -C "$destination" checkout -q --detach FETCH_HEAD
 }
 
-checkout_matches() {
-    local directory="$1"
-    local sha="$2"
-    local head
-    [ -d "$directory/.git" ] || return 1
-    head="$(git -C "$directory" rev-parse HEAD 2>/dev/null)" || return 1
-    [ "$head" = "$sha" ]
-}
-
 assert_checkout() {
     local directory="$1"
     local sha="$2"

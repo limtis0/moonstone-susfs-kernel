@@ -37,11 +37,6 @@ read_kernel_release() {
     cat "$KERNEL_RELEASE_FILE"
 }
 
-compute_file_sha256() {
-    local file="$1"
-    sha256sum "$file" | cut -d' ' -f1
-}
-
 write_build_info_json() {
     local kernel_release="$1"
     local image_sha256="$2"
@@ -69,7 +64,7 @@ write_build_info() {
     require_file "$KERNEL_RELEASE_FILE"
     require_file "$IMAGE"
     kernel_release="$(read_kernel_release)"
-    image_sha256="$(compute_file_sha256 "$IMAGE")"
+    image_sha256="$(sha256_file "$IMAGE")"
     mkdir -p "$DIST_DIR"
     write_build_info_json "$kernel_release" "$image_sha256"
     copy_build_info_to_anykernel
@@ -82,13 +77,18 @@ create_anykernel_zip() {
 }
 
 write_checksums() {
-    (cd "$DIST_DIR" && sha256sum "$(basename "$ZIP")" Image build-info.json >sha256sums.txt)
+    local zip_name
+    zip_name="$(basename "$ZIP")"
+    {
+        printf '%s  %s\n' "$(sha256_file "$DIST_DIR/$zip_name")" "$zip_name"
+        printf '%s  %s\n' "$(sha256_file "$DIST_DIR/Image")" "Image"
+        printf '%s  %s\n' "$(sha256_file "$DIST_DIR/build-info.json")" "build-info.json"
+    } >"$DIST_DIR/sha256sums.txt"
 }
 
 main() {
     require_command zip
     require_command jq
-    require_command sha256sum
     require_package_inputs
     stage_anykernel_files
     write_build_info

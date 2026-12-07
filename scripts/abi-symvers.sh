@@ -9,7 +9,7 @@ WORK_DIR="${WORK_DIR:-$ROOT_DIR/work}"
 OUT_DIR="${OUT_DIR:-$WORK_DIR/out}"
 MANIFEST="${VENDOR_SYMVERS_MANIFEST:-$ROOT_DIR/configs/vendor-symvers.json}"
 SYMVERS="${MODULE_SYMVERS:-$OUT_DIR/Module.symvers}"
-MIN_MATCHED="${ABI_MIN_MATCHED:-100}"
+MIN_MATCHED="${ABI_MIN_MATCHED:-1400}"
 TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TMP_DIR"' EXIT
 

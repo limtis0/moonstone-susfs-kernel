@@ -12,8 +12,13 @@ OUT_DIR="${OUT_DIR:-$WORK_DIR/out}"
 CLANG_DIR="$WORK_DIR/toolchain"
 FRAGMENT="$ROOT_DIR/configs/moonstone_susfs.fragment"
 DEFCONFIG="${DEFCONFIG:-moonstone_defconfig}"
-CC="${CC:-clang}"
-HOSTCC="${HOSTCC:-gcc}"
+if command -v ccache >/dev/null 2>&1; then
+    CC="${CC:-ccache clang}"
+    HOSTCC="${HOSTCC:-ccache gcc}"
+else
+    CC="${CC:-clang}"
+    HOSTCC="${HOSTCC:-gcc}"
+fi
 CROSS_COMPILE="${CROSS_COMPILE:-aarch64-linux-gnu-}"
 CLANG_TRIPLE="${CLANG_TRIPLE:-aarch64-linux-gnu-}"
 LD="${LD:-ld.lld}"
@@ -23,14 +28,6 @@ CCACHE_DIR="${CCACHE_DIR:-$WORK_DIR/ccache}"
 
 export PATH="$CLANG_DIR/bin:$PATH"
 export CCACHE_DIR
-
-detect_cpu_count() {
-    if command -v nproc >/dev/null 2>&1; then
-        nproc
-    else
-        getconf _NPROCESSORS_ONLN
-    fi
-}
 
 require_valid_jobs() {
     if ! [[ "$JOBS" =~ ^[1-9][0-9]*$ ]]; then
@@ -90,5 +87,5 @@ main() {
     assert_image_built
 }
 
-JOBS="${JOBS:-$(detect_cpu_count)}"
+JOBS="${JOBS:-2}"
 main "$@"

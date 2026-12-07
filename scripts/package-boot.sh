@@ -37,7 +37,7 @@ main() {
     require_file "$IMAGE"
     verify_round_trip
     "$SCRIPT_DIR/repack-boot.py" --template "$TEMPLATE" --kernel "$IMAGE" --out "$OUTPUT"
-    shasum -a 256 "$OUTPUT"
+    sha256_file "$OUTPUT"
 }
 
 main "$@"

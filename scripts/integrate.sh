@@ -77,7 +77,17 @@ wire_kernelsu_driver() {
 }
 
 apply_usb_recover() {
-    (cd "$KERNEL_DIR" && patch --batch --forward -p1 <"$USB_RECOVER_PATCH" >/dev/null)
+    local output
+    if ! output="$(cd "$KERNEL_DIR" && patch --batch --forward -p1 <"$USB_RECOVER_PATCH" 2>&1)"; then
+        printf '%s\n' "$output" >&2
+        die "failed to apply $USB_RECOVER_PATCH"
+    fi
+}
+
+assert_backport_clean() {
+    local dirty
+    dirty="$(git -C "$BACKPORT_DIR" status --porcelain)"
+    [ -z "$dirty" ] || die "backport checkout is dirty: $dirty"
 }
 
 ensure_backport_checkout() {
@@ -85,6 +95,7 @@ ensure_backport_checkout() {
         local head
         head="$(git -C "$BACKPORT_DIR" rev-parse HEAD)"
         [ "$head" = "$SUSFS_BACKPORT_SHA" ] || die "backport checkout is $head, pinned is $SUSFS_BACKPORT_SHA"
+        assert_backport_clean
         return 0
     fi
     "$SCRIPT_DIR/fetch-susfs-backport.sh" "$BACKPORT_DIR"

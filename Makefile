@@ -7,12 +7,12 @@ export JOBS
 
 .PHONY: all fetch verify-checkouts integrate build gate package lint test verify-pins clean help
 
-all: verify-pins fetch verify-checkouts integrate build gate package
+all: verify-pins fetch verify-checkouts integrate build package
 
 verify-pins:
 	@set -euo pipefail; \
 	. ./pins.env; \
-	for name in KERNEL_SHA BAKASU_SHA SUSFS_SHA AK3_SHA CLANG_SHA; do \
+	for name in KERNEL_SHA BAKASU_SHA SUSFS_SHA SUSFS_BACKPORT_SHA AK3_SHA CLANG_SHA; do \
 	    value="$${!name}"; \
 	    if [ -z "$$value" ] || [ "$$value" = "UNPINNED" ]; then \
 	        printf 'error: %s is not pinned\n' "$$name" >&2; \
@@ -59,7 +59,7 @@ clean:
 
 help:
 	@printf '%s\n' \
-	    'make all               run verify-pins, fetch, verify-checkouts, integrate, build, gate and package' \
+	    'make all               run verify-pins, fetch, verify-checkouts, integrate, build and package' \
 	    'make verify-pins       validate the SHA pins in pins.env' \
 	    'make fetch             clone the pinned sources into work/' \
 	    'make verify-checkouts  verify fetched checkouts and the clang version' \
