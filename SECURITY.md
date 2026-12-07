@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-No release is published yet. Once the first tagged release ships, only the latest tagged release and the current `master` branch receive security fixes. A build that did not pass `make gate` is not supported.
+Only the latest tagged release and the current `master` branch receive security fixes. A build that did not pass `make gate` is not supported.
 
 ## Reporting a vulnerability
 
@@ -47,7 +47,7 @@ A report that depends on a leaked keybox is out of scope. The project will not h
 
 - Do not commit signing keys, tokens, passwords or device backups.
 - Do not attach a boot image that contains personal data or a vendor ramdisk you do not have the right to redistribute.
-- CI uses the default `GITHUB_TOKEN`; only the tag release job receives `contents: write`.
+- CI uses the default `GITHUB_TOKEN` with read-only contents; no workflow writes releases.
 
 ## Response
 

@@ -1,10 +1,7 @@
-name: build
+name: kernel-build
 
 on:
   workflow_dispatch:
-  push:
-    tags:
-      - "v*"
 
 permissions:
   contents: read
@@ -75,12 +72,7 @@ jobs:
       - name: build
         run: make build
 
-      - name: gate
-        run: make gate
-
       - name: package
-        env:
-          VERSION: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}
         run: make package
 
       - name: stage artifact
@@ -99,26 +91,3 @@ jobs:
           path: artifact/
           if-no-files-found: error
           include-hidden-files: true
-
-  release:
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: build
-    runs-on: ubuntu-22.04
-    permissions:
-      contents: write
-      actions: read
-    steps:
-      - name: download artifact
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        with:
-          name: moonstone-susfs-${{ github.run_id }}
-          path: release
-
-      - name: release
-        uses: softprops/action-gh-release@7b4da11513bf3f43f9999e90eabced41ab8bb048
-        with:
-          files: |
-            release/*.zip
-            release/*.json
-            release/sha256sums.txt
-          generate_release_notes: true

@@ -16,7 +16,7 @@ The repository turns a pinned crDroid SM6375 kernel tree into a boot image that 
 | Vendor CRC manifest | `configs/vendor-symvers.json` | Symbol CRCs imported by the stock QGKI vendor modules |
 | Packaging inputs | `anykernel/anykernel.sh` | AnyKernel3 device check and boot patching |
 | Build glue | `Makefile` | Stable stage names and a `JOBS=2` default |
-| CI | `.github/workflows/` | Build, release, lint and test |
+| CI | `.github/workflows/` | Manual build, lint and test |
 
 ## Data flow
 
@@ -109,7 +109,7 @@ AnyKernel3 runs on the device. It checks `ro.product.device` against `moonstone`
 
 ## CI
 
-`.github/workflows/build.yml` runs on `workflow_dispatch` and `v*` tags. It has read-only contents by default. The `release` job alone gets `contents: write` and only runs for tags.
+`.github/workflows/build.yml` is a manual `workflow_dispatch` kernel build. It produces an artifact and does not create releases; releases stay manual until the ABI baseline is pinned.
 
 `.github/workflows/ci.yml` runs on every push and pull request. `lint` runs shellcheck, shfmt, yamllint and `jq empty`. `test` runs `tests/run.sh`, which covers the config parser and the pin mismatch failure without fetching or building.
 

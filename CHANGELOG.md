@@ -11,4 +11,4 @@
 - AnyKernel3 packaging with `build-info.json` and SHA-256 checksums; `scripts/package-boot.sh` adds a byte-exact boot image round-trip check.
 - ABI gate for kernel release, `linux_banner`, required config, kernel SHA and module vermagic; vendor CRC gate covers 1,485 symbols from 39 QGKI modules.
 - `tests/device-check.sh` verifies the kernel, KernelSU and SUSFS surfaces; tests cover config parsing, pin validation and boot image repacking.
-- CI uses SHA-pinned actions, toolchain and ccache caches, and a tag-only release job.
+- CI runs lint and tests with SHA-pinned actions; kernel builds are manual until the ABI baseline is pinned.
