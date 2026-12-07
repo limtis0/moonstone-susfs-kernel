@@ -15,6 +15,7 @@ fetch_sources() {
     fetch_pinned susfs "$SUSFS_REPO" "$SUSFS_REF" "$SUSFS_SHA" "$WORK_DIR/susfs"
     fetch_pinned anykernel3 "$AK3_REPO" "$AK3_REF" "$AK3_SHA" "$WORK_DIR/anykernel3"
     fetch_pinned toolchain "$CLANG_REPO" "$CLANG_REF" "$CLANG_SHA" "$WORK_DIR/toolchain"
+    fetch_pinned wireguard "$WIREGUARD_REPO" "$WIREGUARD_REF" "$WIREGUARD_SHA" "$WORK_DIR/wireguard"
 }
 
 main() {

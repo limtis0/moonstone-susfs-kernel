@@ -1,0 +1,217 @@
+diff --git a/drivers/power/supply/bq25890.h b/drivers/power/supply/bq25890.h
+--- a/drivers/power/supply/bq25890.h
++++ b/drivers/power/supply/bq25890.h
+@@ -61,7 +61,15 @@
+ 	struct power_supply *charger;
+ 	struct power_supply *usb;
+ 	struct power_supply *batpsy;
++	struct power_supply *battery;
+ 
++	struct notifier_block charge_limit_nb;
++	struct work_struct charge_limit_work;
++	struct mutex charge_limit_lock;
++	unsigned int charge_start_threshold;
++	unsigned int charge_end_threshold;
++	bool charge_limit_stopped;
++
+ 	struct usb_phy *usb_phy;
+ 	struct notifier_block usb_nb;
+ 	struct work_struct usb_work;
+diff --git a/drivers/power/supply/bq25890_charger.c b/drivers/power/supply/bq25890_charger.c
+--- a/drivers/power/supply/bq25890_charger.c
++++ b/drivers/power/supply/bq25890_charger.c
+@@ -33,6 +33,8 @@
+ #define BQ25890_MANUFACTURER		"Texas Instruments"
+ #define BQ25890_IRQ_PIN			"bq25890_irq"
+ #define BQ25890_REG_NUM			21
++#define BQ25890_CHARGE_START_THRESHOLD	0
++#define BQ25890_CHARGE_END_THRESHOLD	100
+ 
+ #define BQ25890_ID			3
+ #define BQ25895_ID			7
+@@ -582,6 +584,77 @@
+ 	}
+ 
+ 	return ret;
++}
++
++static void bq25890_charge_limit_work(struct work_struct *work)
++{
++	struct bq25890_device *bq =
++			container_of(work, struct bq25890_device, charge_limit_work);
++	union power_supply_propval val = { 0, };
++	int capacity;
++	unsigned int start;
++	unsigned int end;
++	int ret;
++
++	if (!bq->battery)
++		bq->battery = power_supply_get_by_name("battery");
++
++	if (!bq->battery) {
++		pr_err("bq25890 charge limit: battery psy not found\n");
++		return;
++	}
++
++	ret = power_supply_get_property(bq->battery,
++			POWER_SUPPLY_PROP_CAPACITY, &val);
++	if (ret < 0) {
++		pr_err("bq25890 charge limit: read capacity failed %d\n", ret);
++		return;
++	}
++
++	capacity = val.intval;
++	if (capacity < 0) {
++		pr_err("bq25890 charge limit: invalid capacity %d\n", capacity);
++		return;
++	}
++
++	mutex_lock(&bq->charge_limit_lock);
++	start = bq->charge_start_threshold;
++	end = bq->charge_end_threshold;
++
++	if (end < 100 && capacity >= end) {
++		pr_info("bq25890 charge limit: capacity %d end %u, stop charge\n",
++			capacity, end);
++		if (!bq25890_charger_stop_charge(bq))
++			bq->charge_limit_stopped = true;
++	} else if (start > 0 && capacity <= start) {
++		pr_info("bq25890 charge limit: capacity %d start %u, start charge\n",
++			capacity, start);
++		if (!bq25890_charger_start_charge(bq))
++			bq->charge_limit_stopped = false;
++	} else if (end >= 100 && start == 0 && bq->charge_limit_stopped) {
++		pr_info("bq25890 charge limit: disabled, start charge\n");
++		if (!bq25890_charger_start_charge(bq))
++			bq->charge_limit_stopped = false;
++	}
++	mutex_unlock(&bq->charge_limit_lock);
++}
++
++static int bq25890_charge_limit_notifier(struct notifier_block *nb,
++					 unsigned long event, void *data)
++{
++	struct bq25890_device *bq =
++			container_of(nb, struct bq25890_device, charge_limit_nb);
++	struct power_supply *psy = data;
++
++	if (!psy || !psy->desc || !psy->desc->name)
++		return NOTIFY_OK;
++
++	if (strcmp(psy->desc->name, "battery"))
++		return NOTIFY_OK;
++
++	schedule_work(&bq->charge_limit_work);
++
++	return NOTIFY_OK;
+ }
+ 
+ static int bq25890_charger_get_state(struct bq25890_device *bq,
+@@ -749,6 +822,18 @@
+ 
+ 	case POWER_SUPPLY_PROP_CHARGE_TERM_CURRENT:
+ 		val->intval = bq25890_find_val(bq->init_data.iterm, TBL_ITERM);
++		break;
++
++	case POWER_SUPPLY_PROP_CHARGE_CONTROL_START_THRESHOLD:
++		mutex_lock(&bq->charge_limit_lock);
++		val->intval = bq->charge_start_threshold;
++		mutex_unlock(&bq->charge_limit_lock);
++		break;
++
++	case POWER_SUPPLY_PROP_CHARGE_CONTROL_END_THRESHOLD:
++		mutex_lock(&bq->charge_limit_lock);
++		val->intval = bq->charge_end_threshold;
++		mutex_unlock(&bq->charge_limit_lock);
+ 		break;
+ 
+ 	case POWER_SUPPLY_PROP_VOLTAGE_NOW:
+@@ -824,6 +909,34 @@
+ 				return ret;
+ 			}
+ 			break;
++		case POWER_SUPPLY_PROP_CHARGE_CONTROL_START_THRESHOLD:
++			if (val->intval < 0 || val->intval > 100)
++				return -EINVAL;
++
++			mutex_lock(&bq->charge_limit_lock);
++			if (val->intval >= bq->charge_end_threshold) {
++				mutex_unlock(&bq->charge_limit_lock);
++				return -EINVAL;
++			}
++			bq->charge_start_threshold = val->intval;
++			mutex_unlock(&bq->charge_limit_lock);
++
++			schedule_work(&bq->charge_limit_work);
++			break;
++		case POWER_SUPPLY_PROP_CHARGE_CONTROL_END_THRESHOLD:
++			if (val->intval < 0 || val->intval > 100)
++				return -EINVAL;
++
++			mutex_lock(&bq->charge_limit_lock);
++			if (val->intval <= bq->charge_start_threshold) {
++				mutex_unlock(&bq->charge_limit_lock);
++				return -EINVAL;
++			}
++			bq->charge_end_threshold = val->intval;
++			mutex_unlock(&bq->charge_limit_lock);
++
++			schedule_work(&bq->charge_limit_work);
++			break;
+ 		case POWER_SUPPLY_PROP_STATUS:
+ 			ret = bq25890_charger_set_status(bq, val->intval);
+ 			if (ret < 0)
+@@ -847,6 +960,8 @@
+ 	case POWER_SUPPLY_PROP_CHARGE_TERM_CURRENT:
+ 	case POWER_SUPPLY_PROP_INPUT_CURRENT_LIMIT:
+ 	case POWER_SUPPLY_PROP_STATUS:
++	case POWER_SUPPLY_PROP_CHARGE_CONTROL_START_THRESHOLD:
++	case POWER_SUPPLY_PROP_CHARGE_CONTROL_END_THRESHOLD:
+ 		return 1;
+ 	default:
+ 		break;
+@@ -1526,6 +1641,8 @@
+ 	POWER_SUPPLY_PROP_CHARGE_TERM_CURRENT,
+ 	POWER_SUPPLY_PROP_VOLTAGE_NOW,
+ 	POWER_SUPPLY_PROP_INPUT_CURRENT_LIMIT,
++	POWER_SUPPLY_PROP_CHARGE_CONTROL_START_THRESHOLD,
++	POWER_SUPPLY_PROP_CHARGE_CONTROL_END_THRESHOLD,
+ };
+ 
+ static char *bq25890_charger_supplied_to[] = {
+@@ -2487,6 +2604,10 @@
+ 	bq->dev = dev;
+ 
+ 	mutex_init(&bq->lock);
++	mutex_init(&bq->charge_limit_lock);
++	INIT_WORK(&bq->charge_limit_work, bq25890_charge_limit_work);
++	bq->charge_start_threshold = BQ25890_CHARGE_START_THRESHOLD;
++	bq->charge_end_threshold = BQ25890_CHARGE_END_THRESHOLD;
+ 
+ 	bq->rmap = devm_regmap_init_i2c(client, &bq25890_regmap_config);
+ 	if (IS_ERR(bq->rmap)) {
+@@ -2620,6 +2741,12 @@
+ 		goto init_fail;
+ 	}
+ 
++	bq->battery = power_supply_get_by_name("battery");
++	bq->charge_limit_nb.notifier_call = bq25890_charge_limit_notifier;
++	ret = power_supply_reg_notifier(&bq->charge_limit_nb);
++	if (ret < 0)
++		dev_err(dev, "Failed to register charge limit notifier %d\n", ret);
++
+ 	bq25890_irq_handler_thread(client->irq, (void *) bq);
+ 
+ 	g_bq = bq;
+@@ -2646,6 +2773,11 @@
+ {
+ 	struct bq25890_device *bq = i2c_get_clientdata(client);
+ 
++	power_supply_unreg_notifier(&bq->charge_limit_nb);
++	cancel_work_sync(&bq->charge_limit_work);
++	if (bq->battery)
++		power_supply_put(bq->battery);
++
+ 	power_supply_unregister(bq->charger);
+ 
+ 	if (!IS_ERR_OR_NULL(bq->usb_phy))

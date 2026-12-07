@@ -9,7 +9,9 @@ WORK_DIR="${WORK_DIR:-$ROOT_DIR/work}"
 KERNEL_DIR="$WORK_DIR/kernel"
 BAKASU_DIR="$WORK_DIR/bakasu"
 BACKPORT_DIR="${BACKPORT_DIR:-$WORK_DIR/susfs-backport}"
+WIREGUARD_DIR="$WORK_DIR/wireguard"
 USB_RECOVER_PATCH="$ROOT_DIR/patches/kernel/usb-peripheral-reconcile.patch"
+CHARGE_LIMIT_PATCH="$ROOT_DIR/patches/kernel/charge-limit.patch"
 PINS="$ROOT_DIR/pins.env"
 
 SUSFS_HOOK_SITES=(
@@ -27,6 +29,7 @@ load_pins() {
     require_file "$PINS"
     . "$PINS"
     [ -n "${SUSFS_BACKPORT_SHA:-}" ] || die "SUSFS_BACKPORT_SHA is not pinned"
+    [ -n "${WIREGUARD_SHA:-}" ] || die "WIREGUARD_SHA is not pinned"
 }
 
 require_integration_inputs() {
@@ -34,7 +37,9 @@ require_integration_inputs() {
     require_command patch
     require_directory "$KERNEL_DIR"
     require_directory "$BAKASU_DIR"
+    require_directory "$WIREGUARD_DIR"
     require_file "$USB_RECOVER_PATCH"
+    require_file "$CHARGE_LIMIT_PATCH"
 }
 
 reset_kernel_tree() {
@@ -76,11 +81,42 @@ wire_kernelsu_driver() {
     add_kernelsu_kconfig_source
 }
 
+install_wireguard_tree() {
+    rm -rf "$KERNEL_DIR/drivers/net/wireguard"
+    cp -R "$WIREGUARD_DIR/src" "$KERNEL_DIR/drivers/net/wireguard"
+}
+
+add_wireguard_makefile_entry() {
+    local makefile="$KERNEL_DIR/drivers/net/Makefile"
+    grep -q "obj-\$(CONFIG_WIREGUARD) += wireguard/" "$makefile" && return 0
+    printf "\nobj-\$(CONFIG_WIREGUARD) += wireguard/\n" >>"$makefile"
+}
+
+add_wireguard_kconfig_source() {
+    local kconfig="$KERNEL_DIR/drivers/net/Kconfig"
+    grep -q 'source "drivers/net/wireguard/Kconfig"' "$kconfig" && return 0
+    printf '\nsource "drivers/net/wireguard/Kconfig"\n' >>"$kconfig"
+}
+
+wire_wireguard_driver() {
+    install_wireguard_tree
+    add_wireguard_makefile_entry
+    add_wireguard_kconfig_source
+}
+
 apply_usb_recover() {
     local output
     if ! output="$(cd "$KERNEL_DIR" && patch --batch --forward -p1 <"$USB_RECOVER_PATCH" 2>&1)"; then
         printf '%s\n' "$output" >&2
         die "failed to apply $USB_RECOVER_PATCH"
+    fi
+}
+
+apply_charge_limit() {
+    local output
+    if ! output="$(cd "$KERNEL_DIR" && patch --batch --forward -p1 <"$CHARGE_LIMIT_PATCH" 2>&1)"; then
+        printf '%s\n' "$output" >&2
+        die "failed to apply $CHARGE_LIMIT_PATCH"
     fi
 }
 
@@ -132,6 +168,15 @@ assert_ksu_wiring() {
         die "drivers/kernelsu does not resolve to the KernelSU tree"
 }
 
+assert_wireguard_wiring() {
+    require_file "$KERNEL_DIR/drivers/net/wireguard/Kbuild"
+    require_file "$KERNEL_DIR/drivers/net/wireguard/Kconfig"
+    grep -q "obj-\$(CONFIG_WIREGUARD) += wireguard/" "$KERNEL_DIR/drivers/net/Makefile" ||
+        die "drivers/net/Makefile lacks the wireguard object"
+    grep -q 'source "drivers/net/wireguard/Kconfig"' "$KERNEL_DIR/drivers/net/Kconfig" ||
+        die "drivers/net/Kconfig lacks the wireguard source line"
+}
+
 assert_ksu_hook_sites() {
     local site file symbol
     for site in "${SUSFS_HOOK_SITES[@]}"; do
@@ -149,11 +194,14 @@ main() {
     install_kernelsu_tree
     wire_kernelsu_driver
     apply_usb_recover
+    apply_charge_limit
     apply_backport_series
     assert_no_rejects
+    wire_wireguard_driver
     assert_susfs_sources
     assert_ksu_wiring
     assert_ksu_hook_sites
+    assert_wireguard_wiring
     log_info "integration complete"
 }
 

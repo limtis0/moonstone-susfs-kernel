@@ -17,6 +17,7 @@ check_sources() {
     assert_checkout "$WORK_DIR/susfs" "$SUSFS_SHA" "susfs"
     assert_checkout "$WORK_DIR/anykernel3" "$AK3_SHA" "anykernel3"
     assert_checkout "$WORK_DIR/toolchain" "$CLANG_SHA" "toolchain"
+    assert_checkout "$WORK_DIR/wireguard" "$WIREGUARD_SHA" "wireguard"
 }
 
 read_clang_version_line() {

@@ -12,7 +12,7 @@ all: verify-pins fetch verify-checkouts integrate build package
 verify-pins:
 	@set -euo pipefail; \
 	. ./pins.env; \
-	for name in KERNEL_SHA BAKASU_SHA SUSFS_SHA SUSFS_BACKPORT_SHA AK3_SHA CLANG_SHA; do \
+	for name in KERNEL_SHA BAKASU_SHA SUSFS_SHA SUSFS_BACKPORT_SHA AK3_SHA CLANG_SHA WIREGUARD_SHA; do \
 	    value="$${!name}"; \
 	    if [ -z "$$value" ] || [ "$$value" = "UNPINNED" ]; then \
 	        printf 'error: %s is not pinned\n' "$$name" >&2; \
