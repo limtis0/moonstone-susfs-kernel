@@ -7,7 +7,7 @@ export JOBS
 
 .PHONY: all fetch verify-checkouts integrate build gate package lint test verify-pins clean help
 
-all: verify-pins fetch verify-checkouts integrate build package
+all: verify-pins fetch verify-checkouts integrate build gate package
 
 verify-pins:
 	@set -euo pipefail; \
@@ -60,7 +60,7 @@ clean:
 
 help:
 	@printf '%s\n' \
-	    'make all               run verify-pins, fetch, verify-checkouts, integrate, build and package' \
+	    'make all               run verify-pins, fetch, verify-checkouts, integrate, build, gate and package' \
 	    'make verify-pins       validate the SHA pins in pins.env' \
 	    'make fetch             clone the pinned sources into work/' \
 	    'make verify-checkouts  verify fetched checkouts and the clang version' \

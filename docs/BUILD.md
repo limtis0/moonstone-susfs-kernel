@@ -41,10 +41,11 @@ make fetch
 make verify-checkouts
 make integrate
 make build
+make gate
 make package
 ```
 
-`make all` runs the same sequence. `make gate` is a separate stage and is not part of that sequence. Each stage can be run alone once its prerequisites exist.
+`make all` runs the same sequence. Each stage can be run alone once its prerequisites exist.
 
 ### verify-pins
 
@@ -68,7 +69,7 @@ Uses `moonstone_defconfig`, applies `configs/moonstone_susfs.fragment`, runs `ol
 
 ### gate
 
-Compares the result with `configs/abi-baseline.json`. The stage is not part of `make`; run it after the build. A failure means the package must not be flashed or released.
+Compares the result with `configs/abi-baseline.json`. `make all` runs this stage before `package`. A failure means the package must not be flashed or released.
 
 ### package
 

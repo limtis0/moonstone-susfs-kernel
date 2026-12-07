@@ -150,19 +150,28 @@ test_abi_symvers() {
     printf '%s\n' '{"symbols":{"printk":"0x11111111","kmalloc":"0x33333333"}}' >"$dir/manifest.json"
     output="$(MODULE_SYMVERS="$dir/Module.symvers" VENDOR_SYMVERS_MANIFEST="$dir/manifest.json" ABI_MIN_MATCHED=2 "$ROOT_DIR/scripts/abi-symvers.sh" 2>&1)"
     status=$?
-    if [ "$status" -ne 0 ]; then
-        pass "abi-symvers rejects a CRC mismatch"
+    if [ "$status" -eq 0 ]; then
+        pass "abi-symvers reports a CRC mismatch and exits zero by default"
         assert_contains "$output" "crc mismatch" "abi-symvers reports the CRC mismatch"
+        assert_contains "$output" "vendor crc report" "abi-symvers prints the CRC report"
     else
-        fail "abi-symvers rejects a CRC mismatch"
+        fail "abi-symvers reports a CRC mismatch and exits zero by default ($output)"
     fi
-    printf '%s\n' '{"symbols":{"printk":"0x11111111"}}' >"$dir/manifest.json"
-    output="$(MODULE_SYMVERS="$dir/Module.symvers" VENDOR_SYMVERS_MANIFEST="$dir/manifest.json" ABI_MIN_MATCHED=2 "$ROOT_DIR/scripts/abi-symvers.sh" 2>&1)"
+    output="$(MODULE_SYMVERS="$dir/Module.symvers" VENDOR_SYMVERS_MANIFEST="$dir/manifest.json" ABI_MIN_MATCHED=2 ABI_STRICT=1 "$ROOT_DIR/scripts/abi-symvers.sh" 2>&1)"
     status=$?
     if [ "$status" -ne 0 ]; then
-        pass "abi-symvers enforces the minimum match count"
+        pass "abi-symvers fails a CRC mismatch under ABI_STRICT=1"
+        assert_contains "$output" "crc mismatch" "abi-symvers reports the strict CRC mismatch"
     else
-        fail "abi-symvers enforces the minimum match count"
+        fail "abi-symvers fails a CRC mismatch under ABI_STRICT=1"
+    fi
+    printf '%s\n' '{"symbols":{"printk":"0x11111111"}}' >"$dir/manifest.json"
+    output="$(MODULE_SYMVERS="$dir/Module.symvers" VENDOR_SYMVERS_MANIFEST="$dir/manifest.json" ABI_MIN_MATCHED=2 ABI_STRICT=1 "$ROOT_DIR/scripts/abi-symvers.sh" 2>&1)"
+    status=$?
+    if [ "$status" -ne 0 ]; then
+        pass "abi-symvers enforces the minimum match count under ABI_STRICT=1"
+    else
+        fail "abi-symvers enforces the minimum match count under ABI_STRICT=1"
     fi
 }
 

@@ -44,7 +44,7 @@ The fork therefore pins `KERNEL_SHA` to the crDroid `14.0` head and ships as a p
 When `KERNEL_SHA` moves:
 
 1. Update `KERNEL_SHA` in `pins.env` and `kernel_sha` in `configs/abi-baseline.json`.
-2. Rebuild and read the new release, banner and module vermagic; update `kernel_release` and `vermagic`.
+2. Rebuild and read the new release, banner and image vermagic; update `kernel_release` and `vermagic`.
 3. Remove the stale `work/kernel` checkout so `fetch` clones the pinned commit.
 4. Run `make verify-pins`, `make fetch`, `make verify-checkouts`, `make integrate`, `make build` and `make gate`.
 5. Re-run `make integrate`; the SUSFS series lives in `limtis0/susfs-240-qgki54`. Raise `SUSFS_BACKPORT_SHA` if the series changes.

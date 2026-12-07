@@ -87,10 +87,10 @@ BakaSU has SUSFS support in the manager, but the kernel still needs these patche
 - required `CONFIG_*` values
 - `make kernelrelease`
 - `linux_banner` in `Image`
-- `vermagic` from a built module
+- `vermagic` embedded in `Image`, cross-checked against a module when one exists
 - vendor symbol CRCs from `configs/vendor-symvers.json`
 
-The gate fails closed. A failure means the image must not be flashed or released.
+`make all` runs the gate before `package`. The gate fails closed. A failure means the image must not be flashed or released.
 
 ### package
 

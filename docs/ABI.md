@@ -29,9 +29,11 @@ Wi-Fi, Bluetooth, audio, camera, touch, sensors, USB, charging and exFAT are `=y
     "CONFIG_LTO_CLANG": "y",
     "CONFIG_CFI_CLANG": "y",
     "CONFIG_CFI_CLANG_SHADOW": "y",
+    "CONFIG_MODULES": "y",
     "CONFIG_MODVERSIONS": "y",
     "CONFIG_MODULE_UNLOAD": "y",
     "CONFIG_PREEMPT": "y",
+    "CONFIG_SMP": "y",
     "CONFIG_KALLSYMS_ALL": "y",
     "CONFIG_LOCALVERSION": "\"-qgki\"",
     "CONFIG_LOCALVERSION_AUTO": "y"
@@ -41,17 +43,19 @@ Wi-Fi, Bluetooth, audio, camera, touch, sensors, USB, charging and exFAT are `=y
 
 `kernel_sha` must equal `KERNEL_SHA` in `pins.env`. `~positron` comes from `localversion` in the kernel tree, so the release string follows the source, not a hand-written string.
 
+`setlocalversion` appends `/<short sha>` in any git checkout. The baseline records the exported-tree release (`5.4.283~positron`, no suffix) and `vermagic` must match exactly, so a release image must be built from an exported tree. `scripts/integrate.sh` still leaves `work/kernel` as an in-place git checkout and `scripts/build.sh` builds it there, so `make all` fails the `vermagic` check on a persistent checkout until an export build is used.
+
 ## Gate checks
 
 `scripts/abi-gate.sh`:
 
 1. the checkout `HEAD` matches `KERNEL_SHA` and the baseline `kernel_sha`;
 2. every `required_config` value matches the built `.config`;
-3. `make kernelrelease` equals `kernel_release`;
-4. `linux_banner` in `Image` contains `kernel_release`;
-5. a built module's `vermagic` contains the baseline vermagic.
+3. the real `linux_banner` in `Image` (`Linux version <release>`, not the `Linux version %s` format string) carries `kernel_release`; a trailing `/<sha>` is accepted only when `work/kernel` is a git checkout and the suffix names its `HEAD`;
+4. `make kernelrelease` reports the same base release as the image, ignoring the git `/<sha>` suffix;
+5. the `vermagic` string embedded in `Image` equals the baseline vermagic exactly; when a `.ko` exists, its `modinfo` vermagic must also equal the image string.
 
-Any mismatch exits non-zero before `make package`.
+`make all` runs `gate` before `package`; any mismatch exits non-zero before a package is written.
 
 ## Vendor CRC report
 

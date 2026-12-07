@@ -34,7 +34,7 @@ The boot image contains the device ramdisk and vendor data. AnyKernel3 patches t
 
 ## Why is the ABI gate mandatory?
 
-A kernel can boot and still differ from what the release describes. The gate compares the pinned source, the required config, the release string, the banner and the module vermagic with `configs/abi-baseline.json` and refuses to package on a mismatch.
+A kernel can boot and still differ from what the release describes. The gate compares the pinned source, the required config, the release string, the banner and the image vermagic with `configs/abi-baseline.json` and refuses to package on a mismatch.
 
 ## Does 5.4.283 break the stock vendor modules?
 

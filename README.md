@@ -10,7 +10,7 @@ cd moonstone-susfs-kernel
 make
 ```
 
-`make` runs `verify-pins`, `fetch`, `verify-checkouts`, `integrate`, `build` and `package`. `make gate` runs the ABI comparison separately.
+`make` runs `verify-pins`, `fetch`, `verify-checkouts`, `integrate`, `build`, `gate` and `package`. `make gate` also runs alone after a build.
 
 The outputs land in `dist/`:
 
