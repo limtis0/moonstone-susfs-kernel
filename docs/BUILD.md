@@ -2,7 +2,7 @@
 
 ## Host
 
-- Linux x86_64. Ubuntu 22.04 or newer is the tested host.
+- Linux x86_64, Ubuntu 22.04 or newer.
 - 16 GB RAM minimum, 32 GB recommended.
 - 100 GB free disk.
 - `git`, `curl`, `zip`, `unzip`, `jq`, `ccache`, `bc`, `bison`, `flex`, `libssl-dev`, `libelf-dev`, `device-tree-compiler`, `cpio`, `rsync`, `xz-utils`, `zstd`, `kmod`, `patch` and `python3`.
