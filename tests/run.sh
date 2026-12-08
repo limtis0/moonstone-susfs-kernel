@@ -420,6 +420,8 @@ setup_kernel_fixture() {
     printf 'glink=0\n' >"$repo/glink.txt"
     printf 'socinfo=0\n' >"$repo/socinfo.txt"
     printf 'pm=0\n' >"$repo/pm.txt"
+    printf 'pinctrl=0\n' >"$repo/pinctrl.txt"
+    printf 'timer=0\n' >"$repo/timer.txt"
     printf 'endmenu\n' >"$repo/drivers/Kconfig"
     printf 'obj-y += net/\n' >"$repo/drivers/Makefile"
     printf 'endmenu\n' >"$repo/drivers/net/Kconfig"
@@ -522,6 +524,22 @@ diff --git a/pm.txt b/pm.txt
 @@ -1 +1 @@
 -pm=0
 +pm=1
+FIXTURE
+    cat >"$dir/pinctrl-msm-brace.patch" <<'FIXTURE'
+diff --git a/pinctrl.txt b/pinctrl.txt
+--- a/pinctrl.txt
++++ b/pinctrl.txt
+@@ -1 +1 @@
+-pinctrl=0
++pinctrl=1
+FIXTURE
+    cat >"$dir/timer-delete-sync.patch" <<'FIXTURE'
+diff --git a/timer.txt b/timer.txt
+--- a/timer.txt
++++ b/timer.txt
+@@ -1 +1 @@
+-timer=0
++timer=1
 FIXTURE
 }
 

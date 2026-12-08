@@ -1,0 +1,16 @@
+diff --git a/include/linux/timer.h b/include/linux/timer.h
+index d3bcda932..f7c1c3bd3 100644
+--- a/include/linux/timer.h
++++ b/include/linux/timer.h
+@@ -197,6 +197,11 @@ extern struct timer_base timer_base_deferrable;
+ 
+ extern int del_timer_sync(struct timer_list *timer);
+ 
++static inline int timer_delete_sync(struct timer_list *timer)
++{
++	return del_timer_sync(timer);
++}
++
+ #define del_singleshot_timer_sync(t) del_timer_sync(t)
+ 
+ extern void init_timers(void);

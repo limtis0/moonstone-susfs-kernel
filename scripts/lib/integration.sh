@@ -6,6 +6,8 @@ PATCH_ORDER=(
     "glink-tx-wakeup.patch"
     "socinfo-leak.patch"
     "pm-needs-force-resume.patch"
+    "pinctrl-msm-brace.patch"
+    "timer-delete-sync.patch"
 )
 
 SUSFS_HOOK_SITES=(
