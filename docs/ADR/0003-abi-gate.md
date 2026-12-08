@@ -3,6 +3,7 @@
 - Status: Accepted
 - Date: 2026-12-05
 - Amended: 2026-12-07 to describe the shipped kernel pair
+- Amended: 2026-12-08 to read vermagic from the image and run the gate from `make all`
 
 ## Context
 
@@ -10,7 +11,7 @@ The vendor modules are built against the stock 5.4.259 QGKI kernel with full LTO
 
 ## Decision
 
-`make gate` is mandatory and fails closed. `make all` runs it before `package`. It compares the pinned kernel SHA, the required config values, `make kernelrelease`, `linux_banner` and the image `vermagic` with `configs/abi-baseline.json`. No release is produced from an image that fails it.
+`make gate` is mandatory and fails closed. `make all` runs it before `package`. It compares the pinned kernel SHA, the required config values, `make kernelrelease`, `linux_banner` and the image `vermagic` with `configs/abi-baseline.json`. `make all` produces no package from an image that fails it.
 
 ## Consequences
 

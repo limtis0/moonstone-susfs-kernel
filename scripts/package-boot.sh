@@ -8,7 +8,7 @@ ROOT_DIR="$(repository_root)"
 WORK_DIR="${WORK_DIR:-$ROOT_DIR/work}"
 TEMPLATE="${TEMPLATE:-$WORK_DIR/boot-a-template.img}"
 IMAGE="${1:?usage: package-boot.sh <Image> [output.img]}"
-OUTPUT="${2:-$WORK_DIR/out-mono/boot-b1.img}"
+OUTPUT="${2:-$WORK_DIR/out/boot.img}"
 SELF_CHECK_DIR="$(mktemp -d)"
 trap 'rm -rf "$SELF_CHECK_DIR"' EXIT
 

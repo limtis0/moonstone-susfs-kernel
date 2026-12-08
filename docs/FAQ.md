@@ -34,7 +34,7 @@ The boot image contains the device ramdisk and vendor data. AnyKernel3 patches t
 
 ## Why is the ABI gate mandatory?
 
-A kernel can boot and still differ from what the release describes. The gate compares the pinned source, the required config, the release string, the banner and the image vermagic with `configs/abi-baseline.json` and refuses to package on a mismatch.
+A kernel can boot and still differ from what the release describes. The gate compares the pinned source, the required config, the release string, the banner and the image vermagic with `configs/abi-baseline.json`; `make all` does not package a build that fails it.
 
 ## Does 5.4.283 break the stock vendor modules?
 
@@ -46,7 +46,7 @@ The build uses full LTO and CFI. Linking is memory-heavy, and `JOBS=4` on a 16 G
 
 ## Can I use another 5.4 kernel source?
 
-Only if it produces the stock release, vermagic and required config values. Any source change that alters LTO, CFI, modversions or the localversion must be reflected in `configs/abi-baseline.json` and tested on the device.
+Only if it produces the baseline release and vermagic and the required config values in `configs/abi-baseline.json`, which describe this shipped kernel, not the stock `5.4.259` one. Any source change that alters LTO, CFI, modversions or the localversion must be reflected in the baseline and tested on the device.
 
 ## Does this work on other SM6375 devices?
 

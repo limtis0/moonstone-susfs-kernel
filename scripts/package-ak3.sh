@@ -50,7 +50,8 @@ write_build_info_json() {
         --arg susfs_backport_sha "$SUSFS_BACKPORT_SHA" \
         --arg ak3_sha "$AK3_SHA" \
         --arg clang_sha "$CLANG_SHA" \
-        '{version: $version, kernel_release: $kernel_release, image_sha256: $image_sha256, kernel_sha: $kernel_sha, bakasu_sha: $bakasu_sha, susfs_sha: $susfs_sha, susfs_backport_sha: $susfs_backport_sha, ak3_sha: $ak3_sha, clang_sha: $clang_sha}' \
+        --arg wireguard_sha "$WIREGUARD_SHA" \
+        '{version: $version, kernel_release: $kernel_release, image_sha256: $image_sha256, kernel_sha: $kernel_sha, bakasu_sha: $bakasu_sha, susfs_sha: $susfs_sha, susfs_backport_sha: $susfs_backport_sha, ak3_sha: $ak3_sha, clang_sha: $clang_sha, wireguard_sha: $wireguard_sha}' \
         >"$BUILD_INFO"
 }
 

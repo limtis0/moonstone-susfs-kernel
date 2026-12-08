@@ -10,6 +10,8 @@ trap 'rm -rf "$TMP_DIR"' EXIT
 
 source "$ROOT_DIR/scripts/lib/common.sh"
 source "$ROOT_DIR/scripts/lib/config.sh"
+source "$ROOT_DIR/scripts/abi-gate.sh"
+set +e
 
 pass() {
     PASS=$((PASS + 1))
@@ -175,6 +177,103 @@ test_abi_symvers() {
     fi
 }
 
+test_abi_baseline_pins() {
+    local baseline="$ROOT_DIR/configs/abi-baseline.json"
+    local kernel_sha
+    local pinned
+    kernel_sha="$(jq -r '.kernel_sha' "$baseline")"
+    pinned="$(sed -n 's/^KERNEL_SHA=//p' "$ROOT_DIR/pins.env")"
+    assert_eq "$pinned" "$kernel_sha" "abi-baseline kernel_sha matches pins.env KERNEL_SHA"
+}
+
+test_abi_gate_config() {
+    local dir="$TMP_DIR/gate-config"
+    local baseline="$dir/baseline.json"
+    local config="$dir/.config"
+    mkdir -p "$dir"
+    printf '%s\n' '{"required_config":{"CONFIG_KSU":"y","CONFIG_SMP":"y","CONFIG_FOO":"n"}}' >"$baseline"
+    printf '%s\n' 'CONFIG_KSU=y' 'CONFIG_SMP=y' '# CONFIG_FOO is not set' >"$config"
+    BASELINE="$baseline"
+    CONFIG="$config"
+    if (check_config) >/dev/null 2>&1; then
+        pass "abi-gate accepts the required config values"
+    else
+        fail "abi-gate accepts the required config values"
+    fi
+    printf '%s\n' 'CONFIG_KSU=y' '# CONFIG_SMP is not set' '# CONFIG_FOO is not set' >"$config"
+    if (check_config) >/dev/null 2>&1; then
+        fail "abi-gate rejects a missing required config value"
+    else
+        pass "abi-gate rejects a missing required config value"
+    fi
+}
+
+test_abi_gate_release() {
+    local image="$TMP_DIR/gate-Image"
+    local baseline="$TMP_DIR/gate-baseline.json"
+    printf '%s\n' 'Linux version %s (%s)' \
+        'Linux version 5.4.283~positron (builder@host) #1 SMP preempt' \
+        '5.4.283~positron SMP preempt mod_unload modversions aarch64' >"$image"
+    printf '%s\n' '{"kernel_release":"5.4.283~positron"}' >"$baseline"
+    IMAGE="$image"
+    BASELINE="$baseline"
+    assert_eq "5.4.283~positron" "$(image_release)" "abi-gate reads the image release, not the format string"
+}
+
+test_abi_gate_release_suffix() {
+    local repo="$TMP_DIR/gate-repo"
+    local short
+    mkdir -p "$repo"
+    git -C "$repo" init -q
+    git -C "$repo" config user.email "test@example.invalid"
+    git -C "$repo" config user.name "test"
+    git -C "$repo" config commit.gpgsign false
+    printf '%s\n' "release" >"$repo/file"
+    git -C "$repo" add file
+    git -C "$repo" commit -q -m "release"
+    short="$(git -C "$repo" rev-parse --short=8 HEAD)"
+    KERNEL_DIR="$repo"
+    if release_matches "5.4.283~positron/$short" "5.4.283~positron"; then
+        pass "abi-gate accepts a git suffix that names HEAD"
+    else
+        fail "abi-gate accepts a git suffix that names HEAD"
+    fi
+    if release_matches "5.4.283~positron/0000000" "5.4.283~positron"; then
+        fail "abi-gate rejects a git suffix that does not name HEAD"
+    else
+        pass "abi-gate rejects a git suffix that does not name HEAD"
+    fi
+    if release_matches "5.4.283~positron" "5.4.283~positron"; then
+        pass "abi-gate accepts the exact baseline release"
+    else
+        fail "abi-gate accepts the exact baseline release"
+    fi
+}
+
+test_abi_gate_vermagic() {
+    local dir="$TMP_DIR/gate-vermagic"
+    local image="$dir/Image"
+    local baseline="$dir/baseline.json"
+    local out="$dir/out"
+    mkdir -p "$out"
+    IMAGE="$image"
+    BASELINE="$baseline"
+    OUT_DIR="$out"
+    printf '%s\n' '{"kernel_release":"5.4.283~positron","vermagic":"5.4.283~positron SMP preempt mod_unload modversions aarch64"}' >"$baseline"
+    printf '%s\n' '5.4.283~positron SMP preempt mod_unload modversions aarch64' >"$image"
+    if (check_vermagic) >/dev/null 2>&1; then
+        pass "abi-gate accepts the baseline image vermagic"
+    else
+        fail "abi-gate accepts the baseline image vermagic"
+    fi
+    printf '%s\n' '5.4.283~positron/0000000 SMP preempt mod_unload modversions aarch64' >"$image"
+    if (check_vermagic) >/dev/null 2>&1; then
+        fail "abi-gate rejects a git-suffixed image vermagic"
+    else
+        pass "abi-gate rejects a git-suffixed image vermagic"
+    fi
+}
+
 test_fragment_options() {
     local fragment="$ROOT_DIR/configs/moonstone_susfs.fragment"
     local required=(
@@ -264,11 +363,17 @@ test_repack_boot_verify() {
 main() {
     require_command git
     require_command python3
+    require_command jq
     test_config_symbol
     test_config_value_from_line
     test_config_value
     test_verify_pins_mismatch
     test_abi_symvers
+    test_abi_baseline_pins
+    test_abi_gate_config
+    test_abi_gate_release
+    test_abi_gate_release_suffix
+    test_abi_gate_vermagic
     test_fragment_options
     test_pins_env_shas
     test_repack_boot_verify

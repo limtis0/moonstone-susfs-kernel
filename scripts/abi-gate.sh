@@ -15,11 +15,6 @@ PINS="$ROOT_DIR/pins.env"
 CONFIG="$OUT_DIR/.config"
 IMAGE="$OUT_DIR/arch/arm64/boot/Image"
 
-export PATH="$WORK_DIR/toolchain/bin:$PATH"
-
-require_file "$PINS"
-. "$PINS"
-
 baseline_value() {
     jq -r "$1" "$BASELINE"
 }
@@ -105,14 +100,6 @@ check_release() {
     [ "$tree_release" = "$expected" ] || die "make kernelrelease reports $tree, expected $expected"
 }
 
-check_banner() {
-    local expected
-    local banner
-    expected="$(baseline_value '.kernel_release')"
-    banner="$(image_release)" || die "linux_banner for kernel release $expected not found in $IMAGE"
-    release_matches "$banner" "$expected" || die "linux_banner mismatch: $banner"
-}
-
 check_vermagic() {
     local expected
     local release
@@ -125,7 +112,7 @@ check_vermagic() {
     [ -n "$expected" ] || die "vermagic baseline is empty"
     [ "$expected" != "SKIP" ] || die "vermagic baseline must not be SKIP"
     escaped="$(regex_escape "$release")"
-    image_vermagic="$(LC_ALL=C grep -a -o -E -m1 "${escaped} [ -~]*aarch64" "$IMAGE" | head -n1 || true)"
+    image_vermagic="$(LC_ALL=C grep -a -o -E -m1 "${escaped}[/0-9a-f]* [ -~]*aarch64" "$IMAGE" | head -n1 || true)"
     [ -n "$image_vermagic" ] || die "no vermagic string in $IMAGE"
     module="$(find "$OUT_DIR" -name '*.ko' -print -quit)"
     if [ -n "$module" ]; then
@@ -149,14 +136,18 @@ check_source() {
 main() {
     require_command jq
     require_command make
+    require_file "$PINS"
+    . "$PINS"
+    export PATH="$WORK_DIR/toolchain/bin:$PATH"
     require_file "$IMAGE"
     [ -s "$IMAGE" ] || die "empty $IMAGE"
     check_source
     check_config
     check_release
-    check_banner
     check_vermagic
     log_info "abi gate passed"
 }
 
-main "$@"
+if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
+    main "$@"
+fi

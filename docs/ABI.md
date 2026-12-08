@@ -59,15 +59,16 @@ Wi-Fi, Bluetooth, audio, camera, touch, sensors, USB, charging and exFAT are `=y
 
 ## Vendor CRC report
 
-`configs/vendor-symvers.json` holds 1,485 exported-symbol CRCs from 39 stock `5.4.259` modules. `scripts/abi-symvers.sh` compares it with the build's `Module.symvers`:
+`configs/vendor-symvers.json` holds 1,485 exported-symbol CRCs from 39 stock `5.4.259` modules. Rebuild it from the stock modules with `scripts/tools/extract-vendor-symvers.py <module_dir> --label "stock 5.4.259-qgki /vendor/lib/modules" --vermagic 5.4.259-qgki --output configs/vendor-symvers.json`; the tool reads the ELF `__versions` section. `scripts/abi-symvers.sh` compares the manifest with the build's `Module.symvers`:
 
 ```
 1485 vendor symbols
-1222 matched
+1219 matched
 263 mismatched
+3 missing
 ```
 
-The mismatch is expected and permanent, because the module set is not used. The script reports and exits zero; it is a diagnostic, not a release gate. `ABI_STRICT=1` makes it fail on any mismatch, and `ABI_MIN_MATCHED` raises the required match count for a strict run. If a future feature needs one of those modules, that is the point where the CRC report becomes a blocker, and the honest fix is source for the vendor module, not a patched CRC.
+The three missing symbols are `switch_dev_register`, `switch_dev_unregister` and `switch_set_state`, which this config does not build. The mismatch is expected and permanent, because the module set is not used. The script reports and exits zero; it is a diagnostic, not a release gate. `ABI_STRICT=1` makes it fail on any mismatch, and `ABI_MIN_MATCHED` sets the minimum match count checked under `ABI_STRICT=1`. If a future feature needs one of those modules, that is the point where the CRC report becomes a blocker, and the honest fix is source for the vendor module, not a patched CRC.
 
 ## Do not
 

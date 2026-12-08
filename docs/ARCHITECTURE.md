@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The repository turns a pinned crDroid SM6375 kernel tree into a boot image that keeps the stock vendor module ABI while adding BakaSU and SUSFS. It builds nothing device-specific into git: the ramdisk stays on the device and AnyKernel3 patches the active slot at flash time.
+The repository turns a pinned crDroid SM6375 kernel tree into an AnyKernel3 package for the crDroid 14.0 / 5.4.283 pair, adding BakaSU and SUSFS. It builds nothing device-specific into git: the ramdisk stays on the device and AnyKernel3 patches the active slot at flash time.
 
 ## Components
 
@@ -28,13 +28,13 @@ verify-pins ──> pins.env format and SHA shape
    |
    v
 fetch ───────> work/kernel, work/bakasu, work/susfs,
-   |             work/anykernel3, work/toolchain
+   |             work/anykernel3, work/toolchain, work/wireguard
    v
 verify-checkouts ──> checkout HEADs and clang 11.0.2
    |
    v
 integrate ──> fetches work/susfs-backport; kernel tree with KernelSU,
-   |           fs/susfs.c and the SUSFS patches
+   |           fs/susfs.c, the SUSFS patches and WireGuard
    |
    v
 build ──────> work/out/arch/arm64/boot/Image and work/out/.config
@@ -52,7 +52,7 @@ package ────> dist/moonstone-susfs-<version>-ak3.zip
 
 ### verify-pins
 
-`make verify-pins` checks that every `*_SHA` in `pins.env` is present, not `UNPINNED` and a full lowercase 40-character SHA. It reads only `pins.env` and does not touch `work/`.
+`make verify-pins` checks every `*_SHA` in `pins.env`: present, not `UNPINNED` and a full lowercase 40-character SHA. It reads only `pins.env` and does not touch `work/`.
 
 ### fetch
 
@@ -60,18 +60,19 @@ package ────> dist/moonstone-susfs-<version>-ak3.zip
 
 ### verify-checkouts
 
-`make verify-checkouts` runs `scripts/verify-pins.sh`. It compares every `work/*` `HEAD` with the pinned SHA and runs `clang --version` on the pinned toolchain, requiring clang 11.0.2.
+`make verify-checkouts` runs `scripts/verify-pins.sh`. It compares the kernel, BakaSU, SUSFS, AnyKernel3, toolchain and WireGuard `HEAD`s with the pinned SHAs and runs `clang --version` on the pinned toolchain, requiring clang 11.0.2.
 
 ### integrate
 
 `scripts/integrate.sh` performs the kernel-side changes:
 
 1. Resets `work/kernel` to the pinned commit and removes untracked files, so the result never depends on an earlier run.
-2. Applies `patches/kernel/usb-peripheral-reconcile.patch`, the driver fix for USB peripheral enumeration.
-3. Clones BakaSU at `BAKASU_SHA` into `KernelSU/` and wires `drivers/kernelsu`, `drivers/Makefile` and `drivers/Kconfig` itself; BakaSU `kernel/setup.sh` is not used because its `sed`, `grep -P` and `realpath --` calls fail on a macOS host.
+2. Clones BakaSU at `BAKASU_SHA` into `KernelSU/` and wires `drivers/kernelsu`, `drivers/Makefile` and `drivers/Kconfig` itself; BakaSU `kernel/setup.sh` is not used because its `sed`, `grep -P` and `realpath --` calls fail on a macOS host.
+3. Applies `patches/kernel/usb-peripheral-reconcile.patch` and `patches/kernel/charge-limit.patch`.
 4. Runs the pinned `limtis0/susfs-240-qgki54` series through its `scripts/apply.sh`, which applies the SUSFS 2.4.0 kernel patches and copies `fs/susfs.c`, `include/linux/susfs.h` and `include/linux/susfs_def.h`.
 5. Stops on any patch reject.
-6. Checks that the sources report SUSFS 2.4.0, that `fs/Makefile` builds `susfs.o`, and that all eight KernelSU hook sites exist.
+6. Copies the pinned WireGuard sources to `drivers/net/wireguard` and wires its Kconfig and Makefile entry.
+7. Checks that the sources report SUSFS 2.4.0, that `fs/Makefile` builds `susfs.o`, the KernelSU and WireGuard wiring, and all eight KernelSU hook sites.
 
 BakaSU has SUSFS support in the manager, but the kernel still needs these patches and `CONFIG_KSU_SUSFS`.
 
@@ -88,9 +89,8 @@ BakaSU has SUSFS support in the manager, but the kernel still needs these patche
 - `make kernelrelease`
 - `linux_banner` in `Image`
 - `vermagic` embedded in `Image`, cross-checked against a module when one exists
-- vendor symbol CRCs from `configs/vendor-symvers.json`
 
-`make all` runs the gate before `package`. The gate fails closed. A failure means the image must not be flashed or released.
+It then reports vendor symbol CRCs from `configs/vendor-symvers.json`; that report does not fail unless `ABI_STRICT=1` is set. `make all` runs the gate before `package`. The gate fails closed. A failure means the image must not be flashed or released.
 
 ### package
 
@@ -102,16 +102,16 @@ AnyKernel3 runs on the device. It checks `ro.product.device` against `moonstone`
 
 - The source of truth is a commit SHA, never a branch head.
 - The ABI baseline and `pins.env` name the same kernel commit.
-- A package is produced only after the gate passes.
+- A package is produced by `make all` only after the gate passes.
 - `work/` and `dist/` are disposable and untracked.
-- Shell, YAML, Makefile and config files carry no comments.
+- Shell, YAML, Makefile and config files carry no explanatory comments.
 - The build never runs on the device and the package never runs on the build host.
 
 ## CI
 
-`.github/workflows/build.yml` is a manual `workflow_dispatch` kernel build. It produces an artifact and does not create releases; releases stay manual until the ABI baseline is pinned.
+`.github/workflows/build.yml` is a manual `workflow_dispatch` kernel build. It runs verify-pins, fetch, verify-checkouts, integrate, build and package, then uploads an artifact; it does not run `gate` and does not create releases. Releases stay manual.
 
-`.github/workflows/ci.yml` runs on every push and pull request. `lint` runs shellcheck, shfmt, yamllint and `jq empty`. `test` runs `tests/run.sh`, which covers the config parser and the pin mismatch failure without fetching or building.
+`.github/workflows/ci.yml` runs on every push and pull request. `lint` runs shellcheck, shfmt, yamllint, `jq empty` and `py_compile`. `test` runs `tests/run.sh`, which covers the config parser, pin validation, the vendor CRC report, the ABI gate helpers and boot image repacking without fetching or building.
 
 ## Failure boundaries
 
@@ -126,7 +126,7 @@ AnyKernel3 runs on the device. It checks `ro.product.device` against `moonstone`
 
 ## Extension points
 
-- Add a source by adding `*_REPO`, `*_REF` and `*_SHA` to `pins.env`, then a `fetch_pinned` call and a `scripts/verify-pins.sh` entry.
+- Add a source by adding `*_REPO`, `*_REF` and `*_SHA` to `pins.env`, then a `fetch_pinned` call and a `scripts/verify-pins.sh` entry. `make verify-pins` picks the new `*_SHA` up automatically.
 - Add a config option to `configs/moonstone_susfs.fragment`; the parser handles `y`, `n`, `m`, numbers, hex and strings.
 - Add a packaging input under `anykernel/` and copy it in `scripts/package-ak3.sh`.
 - Add a test to `tests/run.sh`; keep it free of network access and builds.

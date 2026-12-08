@@ -5,6 +5,7 @@
 - ABI baseline re-baselined to the shipped kernel: `5.4.283~positron`, `42e99ef7f`, vermagic `5.4.283~positron SMP preempt mod_unload modversions aarch64`.
 - The stock `5.4.259` vendor modules cannot load into this kernel and are not used; three config symbols are modules, all TCP congestion controls. The 1,485 vendor symbol CRCs stay a report.
 - `docs/ABI.md`, `docs/PINS.md`, `docs/FAQ.md`, `docs/BUILD.md`, `docs/INSTALL.md`, `docs/ROLLBACK.md` and ADR 0003 rewritten to describe the kernel pair instead of an unpublishable stock source.
+- The gate reads vermagic from `Image` instead of a built module, and `make all` runs it before packaging. `make verify-pins` validates every `*_SHA` in `pins.env`, not a fixed list.
 
 ## 0.3.0
 

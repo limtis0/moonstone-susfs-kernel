@@ -13,7 +13,7 @@ Build the root manager from BakaSU, pinned to `main` at `8b98ae9133db451b18069e1
 
 ## Consequences
 
-- BakaSU provides the manager and the non-GKI kernel hooks, including the eight KernelSU inline-hook call sites the build enforces; SUSFS provides the kernel-side hiding.
+- BakaSU provides the manager and the non-GKI kernel hooks; the SUSFS backport series adds the eight KernelSU inline-hook call sites that `scripts/integrate.sh` enforces, and SUSFS provides the kernel-side hiding.
 - `scripts/integrate.sh` wires BakaSU's KernelSU tree into `drivers/kernelsu` itself rather than running BakaSU `kernel/setup.sh`; the patch port must be re-checked whenever BakaSU or the kernel moves.
 - BakaSU is GPL-3.0. Redistribution has to keep its source and license available.
 - A branch head such as `main` is a moving risk; the commit SHA, not the branch name, is the build authority.

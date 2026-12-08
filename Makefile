@@ -12,7 +12,12 @@ all: verify-pins fetch verify-checkouts integrate build gate package
 verify-pins:
 	@set -euo pipefail; \
 	. ./pins.env; \
-	for name in KERNEL_SHA BAKASU_SHA SUSFS_SHA SUSFS_BACKPORT_SHA AK3_SHA CLANG_SHA WIREGUARD_SHA; do \
+	names="$$(grep -E '^[A-Za-z0-9_]+_SHA=' pins.env | cut -d= -f1 || true)"; \
+	if [ -z "$$names" ]; then \
+	    printf 'error: pins.env has no *_SHA pin\n' >&2; \
+	    exit 1; \
+	fi; \
+	for name in $$names; do \
 	    value="$${!name}"; \
 	    if [ -z "$$value" ] || [ "$$value" = "UNPINNED" ]; then \
 	        printf 'error: %s is not pinned\n' "$$name" >&2; \
@@ -66,7 +71,7 @@ help:
 	    'make verify-checkouts  verify fetched checkouts and the clang version' \
 	    'make integrate         install BakaSU and apply the SUSFS patches' \
 	    'make build             configure and build Image with clang and LLD' \
-	    'make gate              compare the build against configs/abi-baseline.json' \
+	    'make gate              check the build against configs/abi-baseline.json and report vendor CRCs' \
 	    'make package           write the AnyKernel3 zip and checksums to dist/' \
 	    'make lint              run shellcheck, shfmt, yamllint and jq' \
 	    'make test              run tests/run.sh' \

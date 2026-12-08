@@ -2,7 +2,7 @@
 
 ## Ground rules
 
-- No comments in YAML, Makefile, shell or configuration files. Markdown prose may be commented normally.
+- No explanatory comments in YAML, Makefile, shell or configuration files. Markdown prose may be commented normally.
 - Documentation is no-fluff, minimal and information-rich: facts, commands, paths, versions, SHAs and limits only.
 - Use four-space indentation in shell and YAML where practical. The Makefile uses tabs for recipes.
 - Never add a moving branch as a build authority. Every external source is pinned by a full commit SHA in `pins.env`.
@@ -26,7 +26,7 @@ make test
 1. Pick a release tag or commit, not a branch head.
 2. Update `pins.env` with the repository, ref and full SHA.
 3. Update `docs/PINS.md` and, for a source or license change, `THIRD_PARTY.md`.
-4. If the kernel pin moves, update `kernel_sha`, `kernel_release` and `vermagic` in `configs/abi-baseline.json` to the captured stock values.
+4. If the kernel pin moves, update `kernel_sha`, `kernel_release` and `vermagic` in `configs/abi-baseline.json` to the values the new build reports.
 5. Run `make verify-pins`, `make fetch`, `make verify-checkouts` and the relevant tests.
 6. Do not weaken the ABI baseline to make a build pass.
 7. Regenerate `configs/vendor-symvers.json` only from the matching stock QGKI modules; see `docs/ABI.md`.
@@ -42,7 +42,7 @@ The integration lives in `scripts/integrate.sh` and `patches/kernel/`. The SUSFS
 
 ## Changing configuration
 
-Add options to `configs/moonstone_susfs.fragment`. The parser accepts `y`, `n`, `m`, decimal, hex and string values. A new baseline option belongs in `configs/abi-baseline.json` only when it is part of the stock ABI, not because a build happens to set it.
+Add options to `configs/moonstone_susfs.fragment`. The parser accepts `y`, `n`, `m`, decimal, hex and string values. A new baseline option belongs in `configs/abi-baseline.json` only when it is part of the ABI this kernel must keep, not because a build happens to set it.
 
 ## Tests
 
@@ -51,6 +51,7 @@ Add options to `configs/moonstone_susfs.fragment`. The parser accepts `y`, `n`, 
 - `scripts/lib/config.sh`
 - `scripts/lib/common.sh`
 - `scripts/lib/git.sh`
+- `scripts/abi-gate.sh`
 - `scripts/abi-symvers.sh`
 - pin verification behavior
 
