@@ -2,7 +2,8 @@
 
 ## Unreleased
 
-- SUSFS backport `e43c461`: `do_proc_readlink()` frees the spoofed-name page with `free_page()` instead of `kfree()`. The previous code was an invalid free on any `readlink()` of an OPEN_REDIRECT-spoofed inode.
+- SUSFS backport `588f567`: `do_proc_readlink()` frees the spoofed-name page with `free_page()` instead of `kfree()`; the dead Samsung `CONFIG_FASTUH_KDP` branch is removed.
+- `v5.4.302-merge`: `qcom_glink_rx_close_ack()` restores the TX wakeup, and `socinfo` no longer leaks the devm `soc_id` or registers a NULL one.
 
 - ABI baseline re-baselined to the shipped kernel: `5.4.283~positron`, `42e99ef7f`, vermagic `5.4.283~positron SMP preempt mod_unload modversions aarch64`.
 - The stock `5.4.259` vendor modules cannot load into this kernel and are not used; three config symbols are modules, all TCP congestion controls. The 1,485 vendor symbol CRCs stay a report.
