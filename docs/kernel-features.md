@@ -46,7 +46,7 @@ The userspace tools `wg` and `wg-quick` are not part of the kernel and are not s
 
 ## Memory
 
-zram, zstd, PSI and SCHEDSTATS are enabled by `moonstone_defconfig`. KSM and zram writeback are deliberately left off. Note that `configs/stock-5.4.259.config` has `CONFIG_ZRAM_WRITEBACK=y`; this kernel does not.
+zram, zstd, PSI and SCHEDSTATS are enabled by `moonstone_defconfig`. KSM and zram writeback are deliberately left off. `configs/stock-5.4.259.config` sets `CONFIG_ZRAM_WRITEBACK=y`; this kernel does not.
 
 ## Charging
 
