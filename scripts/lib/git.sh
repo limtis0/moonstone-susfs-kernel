@@ -1,10 +1,16 @@
 #!/usr/bin/env bash
 
+is_git_checkout() {
+    local directory="$1"
+    [ -d "$directory/.git" ] || [ -f "$directory/.git" ]
+}
+
 clone_branch() {
     local repo="$1"
     local ref="$2"
     local destination="$3"
-    git clone -q --depth 1 --branch "$ref" "$repo" "$destination"
+    local depth="${4:-1}"
+    git clone -q --depth "$depth" --branch "$ref" "$repo" "$destination"
 }
 
 clone_commit() {
@@ -22,9 +28,54 @@ assert_checkout() {
     local sha="$2"
     local label="$3"
     local head
-    [ -d "$directory/.git" ] || die "$label is not a git checkout: $directory"
+    is_git_checkout "$directory" || die "$label is not a git checkout: $directory"
     head="$(git -C "$directory" rev-parse HEAD 2>/dev/null)" || die "$label has no readable HEAD: $directory"
     [ "$head" = "$sha" ] || die "$label HEAD $head does not match pinned $sha"
+}
+
+assert_clean_checkout() {
+    local directory="$1"
+    local label="$2"
+    local dirty
+    is_git_checkout "$directory" || die "$label is not a git checkout: $directory"
+    dirty="$(git -C "$directory" status --porcelain --untracked-files=all 2>/dev/null)" ||
+        die "$label status is unreadable: $directory"
+    [ -z "$dirty" ] || die "$label checkout is not clean: $dirty"
+}
+
+assert_parent() {
+    local directory="$1"
+    local commit="$2"
+    local parent="$3"
+    local actual
+    actual="$(git -C "$directory" rev-parse --verify --quiet "$commit^" 2>/dev/null)" ||
+        die "$commit has no parent, expected $parent"
+    [ "$actual" = "$parent" ] || die "$commit parent is $actual, expected $parent"
+}
+
+assert_ref_target() {
+    local directory="$1"
+    local ref="$2"
+    local sha="$3"
+    local candidate
+    local target
+    local resolved=0
+    for candidate in "refs/tags/$ref" "refs/remotes/origin/$ref" "$ref"; do
+        target="$(git -C "$directory" rev-parse --verify --quiet "$candidate^{commit}" 2>/dev/null)" || continue
+        resolved=$((resolved + 1))
+        [ "$target" = "$sha" ] || die "$candidate is $target, pinned $sha"
+    done
+    [ "$resolved" -gt 0 ] || die "$ref does not resolve in $directory"
+}
+
+ensure_commit() {
+    local directory="$1"
+    local sha="$2"
+    git -C "$directory" cat-file -e "$sha^{commit}" 2>/dev/null && return 0
+    git -C "$directory" fetch -q --depth 1 origin "$sha" 2>/dev/null || true
+    git -C "$directory" cat-file -e "$sha^{commit}" 2>/dev/null && return 0
+    git -C "$directory" fetch -q --deepen 1 origin || die "cannot deepen $directory to reach $sha"
+    git -C "$directory" cat-file -e "$sha^{commit}" 2>/dev/null || die "commit $sha is not in $directory"
 }
 
 checkout_pinned_commit() {
@@ -55,14 +106,18 @@ fetch_pinned() {
     local ref="$3"
     local sha="$4"
     local destination="$5"
-    if [ -d "$destination/.git" ]; then
+    local depth="${6:-1}"
+    if is_git_checkout "$destination"; then
         log_info "reusing $label checkout at $destination"
+        git -C "$destination" remote set-url origin "$repo"
+        assert_clean_checkout "$destination" "$label"
+        checkout_pinned_commit "$destination" "$ref" "$sha"
     elif [ -e "$destination" ]; then
         die "$label destination exists but is not a git checkout: $destination"
     elif [ -n "$ref" ]; then
-        log_info "cloning $label $ref"
+        log_info "cloning $label $ref at depth $depth"
         mkdir -p "$(dirname "$destination")"
-        clone_branch "$repo" "$ref" "$destination"
+        clone_branch "$repo" "$ref" "$destination" "$depth"
         checkout_pinned_commit "$destination" "$ref" "$sha"
     else
         log_info "cloning $label at $sha"

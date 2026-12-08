@@ -14,19 +14,19 @@ sudo apt-get install -y git curl zip unzip jq ccache bc bison flex libssl-dev li
 
 ## Sources
 
-`pins.env` names the pinned sources. `scripts/fetch.sh` clones the kernel, BakaSU, SUSFS, AnyKernel3, toolchain and WireGuard into `work/`; `scripts/integrate.sh` fetches the SUSFS backport through `scripts/fetch-susfs-backport.sh` into `work/susfs-backport` when it runs.
+`pins.env` names the pinned sources. `scripts/fetch.sh` clones the kernel, BakaSU, SUSFS, the SUSFS 2.4.0 backport, AnyKernel3, the toolchain and WireGuard into `work/`.
 
-| Source | Ref | SHA |
-|---|---|---|
-| crDroid SM6375 kernel | `14.0` | `42e99ef7fcd885b2e8c2ebbc7e0c700f1294c52d` |
-| BakaSU | `main` | `8b98ae9133db451b18069e162fd888742f7d2dd3` |
-| SUSFS | `kernel-5.4` | `76affd70abf61d77feb0a132f61365d6848505df` |
-| SUSFS 2.4.0 5.4 backport | `master` | `590a3c4b3e19b035f111bac492d22eddd46fbad8` |
-| AnyKernel3 | `master` | `41f04bdb4ee30a44e429c2c1131d5e8bb32b15f1` |
-| Android clang 6877366 | `11.0` | `730a4d0dc0bad4a69ce02382daecdebc126c0a7c` |
-| WireGuard | `v1.0.20220627` | `18fbcd68a35a892527345dc5679d0b2d860ee004` |
+| Source | Ref | SHA | Depth |
+|---|---|---|---|
+| Integration kernel | `v5.4.302-merge` | `5ca054ef75ec1f5edcf40bd69c816a38c827a6c7` | 2 |
+| BakaSU | `main` | `8b98ae9133db451b18069e162fd888742f7d2dd3` | 1 |
+| SUSFS | `kernel-5.4` | `76affd70abf61d77feb0a132f61365d6848505df` | 1 |
+| SUSFS 2.4.0 5.4 backport | `master` | `588f5674b897b62516ef1bb197cd3408daae9f84` | 1 |
+| AnyKernel3 | `master` | `41f04bdb4ee30a44e429c2c1131d5e8bb32b15f1` | 1 |
+| Android clang 6877366 | `11.0` | `730a4d0dc0bad4a69ce02382daecdebc126c0a7c` | 1 |
+| WireGuard | `v1.0.20220627` | `18fbcd68a35a892527345dc5679d0b2d860ee004` | 1 |
 
-The kernel pin is the crDroid `14.0` head, which reports 5.4.283. The stock 5.4.259 source commit was never published; the gate describes this source. See [PINS.md](PINS.md) and [ABI.md](ABI.md).
+The kernel is cloned at depth 2 so its parent (`KERNEL_BASE_SHA`) is present and the integration commit can be verified. The kernel pin is the integration commit; `KERNEL_BASE_SHA` is the merge commit it was created on. See [PINS.md](PINS.md) and [ABI.md](ABI.md).
 
 ## Stages
 
@@ -40,41 +40,69 @@ is equivalent to:
 make verify-pins
 make fetch
 make verify-checkouts
-make integrate
+make verify-integration
 make build
 make gate
 make package
 ```
 
-`make all` runs the same sequence. Each stage can be run alone once its prerequisites exist.
+Each stage can be run alone once its prerequisites exist.
 
 ### verify-pins
 
-Validates that every `*_SHA` in `pins.env` is present, not `UNPINNED` and a full lowercase 40-character commit. It does not inspect `work/`.
+Validates that every `*_SHA` in `pins.env` is present, not `UNPINNED` and a full lowercase 40-character commit, that `KERNEL_BASE_SHA` has the same shape, and that `KERNEL_REF` is set. It does not inspect `work/`.
 
 ### fetch
 
-Clones or reuses the pinned sources and asserts each `HEAD`. An existing checkout is reused only when it is already on the pinned commit; otherwise the build stops and the stale directory must be removed before fetching the new pin.
+Clones or reuses the pinned sources and asserts each `HEAD`. A reused checkout must be clean, and the kernel fetch requires `KERNEL_REF` to resolve to `KERNEL_SHA` and `KERNEL_BASE_SHA` to be present. A stale or dirty checkout stops the fetch; nothing is reset.
 
 ### verify-checkouts
 
-Runs `scripts/verify-pins.sh` after `fetch`. It compares the kernel, BakaSU, SUSFS, AnyKernel3, toolchain and WireGuard `HEAD`s with their pinned SHAs and confirms that the toolchain reports clang 11.0.2. A stale checkout is an error.
+Runs `scripts/verify-pins.sh` after `fetch`. For the kernel it checks the `HEAD`, the clean tree, the tag, the parent, every message trailer, the patch hashes and the integration content; for the other sources it checks `HEAD`, the clean tree and clang 11.0.2. See [PINS.md](PINS.md).
+
+### verify-integration
+
+Runs `scripts/integrate.sh --check` after `verify-checkouts`: it repeats the integration assertions on the pinned commit and writes nothing.
+
+### repro-integration
+
+Runs `scripts/integration-repro.sh`: it creates a throwaway worktree at `KERNEL_BASE_SHA`, runs `scripts/integrate.sh --create --expect "$KERNEL_SHA"` there and removes it. A match proves the pinned commit is regenerable from its declared inputs. No compile is involved. CI runs it before the build.
 
 ### integrate
 
-Assembles the kernel-side SUSFS from the pinned `limtis0/susfs-240-qgki54` backport: it resets `work/kernel` to the pinned commit, clones BakaSU at `BAKASU_SHA`, wires `drivers/kernelsu` and its Kconfig/Makefile entries, applies this device's `patches/kernel/usb-peripheral-reconcile.patch` and `patches/kernel/charge-limit.patch`, runs the backport series, copies the pinned WireGuard sources into `drivers/net/wireguard` and wires its Kconfig/Makefile entries. The wiring is done here rather than by BakaSU `kernel/setup.sh` because that script is not portable to macOS hosts. The stage ends by confirming SUSFS 2.4.0 sources, the `fs/susfs.o` build rule, the KernelSU and WireGuard wiring and the eight hook sites. Any patch reject stops the build.
+`make integrate` runs `scripts/integrate.sh --check`. It changes nothing. `make integrate-create` runs `scripts/integrate.sh --create`, which rebuilds the integration commit from the pinned components.
+
+`--create` refuses a dirty tree, requires `HEAD` to be the base or the pinned integration, switches to `KERNEL_BASE_SHA`, and then:
+
+1. exports BakaSU `kernel/` with `git archive` into `drivers/kernelsu/` as real files, with `drivers/kernelsu/PROVENANCE` recording repository, ref and SHA;
+2. appends the KernelSU object to `drivers/Makefile` and inserts its Kconfig source before the last `endmenu` of `drivers/Kconfig`;
+3. applies `patches/kernel/usb-peripheral-reconcile.patch` and `patches/kernel/charge-limit.patch` with `git apply`;
+4. runs the SUSFS 2.4.0 series through `work/susfs-backport/scripts/apply.sh`;
+5. exports WireGuard `src/` with `git archive` into `drivers/net/wireguard/` and wires `drivers/net/Kconfig` and `drivers/net/Makefile`;
+6. checks the SUSFS sources, the KernelSU and WireGuard wiring, the eight hook sites and the absence of `.rej` and `.orig` files;
+7. commits everything as one commit with the identity `Moonstone Integration <integration@moonstone.invalid>`, the base commit date, and the `Base:`/component/`Patch-SHA256` trailers.
+
+The result is deterministic: the same inputs produce the same commit SHA. `--expect <sha>` fails when the result differs and prints the content difference.
 
 ### build
 
-Uses `moonstone_defconfig`, applies `configs/moonstone_susfs.fragment`, runs `olddefconfig` and builds `Image` with clang, LLD and the integrated assembler.
+```
+scripts/build.sh
+```
+
+exports `git archive "$KERNEL_SHA"` from `work/kernel` into `work/src`, writes `work/out/.moonstone-source` (`sha`, `tree`, `srctree`), then runs `moonstone_defconfig`, applies `configs/moonstone_susfs.fragment`, runs `olddefconfig` and builds `Image` with clang, LLD and the integrated assembler from `work/src` with `O=work/out`.
+
+The source is never a git checkout. `scripts/setlocalversion` appends `/<short sha>` when the source tree is the toplevel of a git repository, so an in-place build reports `5.4.302~positron/<sha>`; the export reports `5.4.302~positron`. The build refuses a `work/src` that has a `.git`.
+
+`work/out` survives between builds only while its stamp names the same commit, tree and source path. A different stamp wipes it, because `O=` records the absolute source path.
 
 ### gate
 
-Compares the result with `configs/abi-baseline.json`: the kernel SHA, every required `CONFIG_*` value, the image release and banner, `make kernelrelease` and the image vermagic. It then reports vendor symbol CRCs; that report does not fail unless `ABI_STRICT=1` is set. `make all` runs this stage before `package`. A failure means the package must not be flashed or released.
+Compares the result with `configs/abi-baseline.json`: the build stamp against `KERNEL_SHA` and its tree, the pinned kernel SHA, every required `CONFIG_*` value, `linux_banner` in `Image`, `make kernelrelease` and the image vermagic. Release strings are compared exactly; a `/<sha>` suffix fails. It then reports vendor symbol CRCs; that report does not fail unless `ABI_STRICT=1` is set. `make all` runs this stage before `package`. A failure means the package must not be flashed or released.
 
 ### package
 
-Produces `dist/moonstone-susfs-<version>-ak3.zip`, `dist/build-info.json` and `dist/sha256sums.txt`.
+Produces `dist/moonstone-susfs-<version>-ak3.zip`, `dist/build-info.json` and `dist/sha256sums.txt`. AnyKernel3 is staged from `git archive "$AK3_SHA"` into `work/ak3-stage`, so the pinned checkout stays clean. `build-info.json` records `kernel_sha`, `kernel_base_sha` and every component SHA. The stage refuses a `work/out` whose stamp names another commit.
 
 ### boot image
 
@@ -103,15 +131,15 @@ The CI workflow runs the compiler through ccache:
 CC="ccache clang" HOSTCC="ccache gcc" make build
 ```
 
-`CCACHE_DIR` defaults to `work/ccache`. The workflow caches that directory keyed by a hash of `pins.env`, the config fragment and the ABI baseline.
+`CCACHE_DIR` defaults to `work/ccache`. The workflow caches that directory keyed by a hash of `pins.env`, the config fragment, the ABI baseline and `patches/kernel/*.patch`.
 
 ## Patch conflicts
 
-The kernel-side SUSFS series is maintained in `limtis0/susfs-240-qgki54`, not in this repository. It is generated against 5.4.283 on the current branch; a different kernel pin means running its `tests/smoke.sh` against the new tree and rebasing the series there. Any reject inside `make integrate` stops the build.
+The kernel-side SUSFS series is maintained in `limtis0/susfs-240-qgki54`, not in this repository. It is generated against 5.4.302 on the current base; a different kernel base means running its `tests/smoke.sh` against the new tree and rebasing the series there. Any reject inside `make integrate-create` stops before a commit is written.
 
-When the kernel pin moves, re-test the series. If a hunk no longer applies, rebase it in the backport repository, raise its pin in `pins.env`, and re-run `make integrate`.
+If a hunk no longer applies, rebase it in the backport repository, raise `SUSFS_BACKPORT_SHA` in `pins.env`, and regenerate the integration commit. A device-specific change belongs in `patches/kernel/`.
 
-`scripts/integrate.sh` wires BakaSU's KernelSU tree into `drivers/kernelsu` itself; BakaSU `kernel/setup.sh` is not used. The separate SUSFS KernelSU patch is not applied because BakaSU already carries SUSFS support.
+`scripts/integrate.sh --create` wires BakaSU's KernelSU tree into `drivers/kernelsu` itself; BakaSU `kernel/setup.sh` is not used. The separate SUSFS KernelSU patch is not applied because BakaSU already carries SUSFS support.
 
 ## Lint and tests
 
@@ -124,4 +152,4 @@ make test
 
 ## ABI failures
 
-If `make gate` fails, do not flash the image. Read [ABI.md](ABI.md), compare the built `.config` with the baseline and confirm the pinned kernel commit. The usual cause is a source pin that does not match the baseline.
+If `make gate` fails, do not flash the image. Read [ABI.md](ABI.md), compare the built `.config` with the baseline, confirm the pinned kernel commit and confirm that `work/out/.moonstone-source` names it. The usual causes are a source pin that does not match the baseline, a build from a git checkout, and a stale `work/out`.

@@ -1,0 +1,67 @@
+name: pins
+
+on:
+  push:
+    paths:
+      - pins.env
+      - "patches/**"
+      - "scripts/**"
+      - "configs/**"
+  pull_request:
+    paths:
+      - pins.env
+      - "patches/**"
+      - "scripts/**"
+      - "configs/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pins-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pins:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    steps:
+      - name: checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+
+      - name: load pins
+        id: pins
+        run: |
+          set -euo pipefail
+          set -a
+          . ./pins.env
+          set +a
+          printf 'kernel_sha=%s\n' "${KERNEL_SHA:?KERNEL_SHA is not set in pins.env}" >> "$GITHUB_OUTPUT"
+
+      - name: install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y git patch jq
+
+      - name: verify pins
+        run: make verify-pins
+
+      - name: cache kernel
+        uses: actions/cache@1bd1e32a3bdc45362d1e726936510720a7c30a57
+        with:
+          path: work/kernel
+          key: kernel-${{ steps.pins.outputs.kernel_sha }}
+
+      - name: fetch
+        run: make fetch
+
+      - name: verify checkouts
+        run: make verify-checkouts
+
+      - name: verify integration
+        run: make verify-integration
+
+      - name: reproduce integration
+        run: make repro-integration

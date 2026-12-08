@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- The kernel source is one integration commit on the fork instead of a patch queue applied to a branch head. `pins.env` gains `KERNEL_BASE_SHA` (the two-parent merge of crDroid 14.0 and Linux 5.4.302) and `KERNEL_REF` (the `moonstone-<kernel>-r<n>` tag); `KERNEL_SHA` is the integration commit. The merge base carries no generated content.
+- `scripts/integrate.sh` has two modes: `--check` verifies the pinned commit and writes nothing, `--create [--expect SHA]` rebuilds it with a fixed identity, the base commit date, and `Base:`/component/`Patch-SHA256` trailers. The commit SHA is reproducible from the pinned inputs. `make integrate-create` exposes it; `make integrate` and `make verify-integration` verify only, and `make repro-integration` rebuilds it in a scratch worktree and compares the SHA.
+- BakaSU `kernel/` and WireGuard `src/` are vendored into the integration commit with `git archive` as real files. There is no `KernelSU/` clone and no `drivers/kernelsu` symlink, so the integration commit exports cleanly.
+- The build compiles `git archive "$KERNEL_SHA"` extracted into `work/src` with `O=work/out`, and refuses a source tree that is a git checkout. The kernel release no longer carries a `/<sha>` suffix. `work/out/.moonstone-source` records the commit, its tree and the source path, and a mismatch wipes the output directory.
+- The ABI gate compares the release and vermagic exactly, checks the build stamp against the pinned commit, and no longer accepts a git suffix. `configs/abi-baseline.json` names the merge base; its `kernel_release` and `vermagic` are re-recorded from the first export build of the integration commit.
+- Packaging stages AnyKernel3 from `git archive` into `work/ak3-stage`, so the pinned checkout stays clean, and `build-info.json` records `kernel_base_sha`.
+- `scripts/fetch.sh` clones the kernel at depth 2 so `HEAD^` exists, fetches the SUSFS backport itself, and refuses a dirty checkout instead of resetting it. `scripts/fetch-susfs-backport.sh` is removed.
+- `scripts/verify-pins.sh` enforces the commit, the tag, the clean tree, the parent, the trailers and the patch hashes. `make all` runs `verify-integration` before `build`, `gate` before `package`, and `.github/workflows/build.yml` runs the gate and the reproduction.
+- `.github/workflows/pins.yml` runs verify-pins, fetch, verify-checkouts, verify-integration and repro-integration when `pins.env`, `patches/`, `scripts/` or `configs/` change. `patches/kernel/*.patch` is part of the ccache key.
+- Tests cover the integration message, the parent, tag and clean checks, and an end-to-end `--create`/`--check`/reproduction lifecycle in temporary repositories.
+- `docs/PINS.md`, `docs/ABI.md`, `docs/BUILD.md`, `docs/ARCHITECTURE.md`, `README.md` and `THIRD_PARTY.md` describe the integration commit, the export build and the release steps.
 - SUSFS backport `588f567`: `do_proc_readlink()` frees the spoofed-name page with `free_page()` instead of `kfree()`; the dead Samsung `CONFIG_FASTUH_KDP` branch is removed.
 - `v5.4.302-merge`: `qcom_glink_rx_close_ack()` restores the TX wakeup, and `socinfo` no longer leaks the devm `soc_id` or registers a NULL one.
 

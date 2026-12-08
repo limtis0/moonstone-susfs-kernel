@@ -6,6 +6,7 @@
 - Documentation is no-fluff, minimal and information-rich: facts, commands, paths, versions, SHAs and limits only.
 - Use four-space indentation in shell and YAML where practical. The Makefile uses tabs for recipes.
 - Never add a moving branch as a build authority. Every external source is pinned by a full commit SHA in `pins.env`.
+- Never move or delete an integration tag. A changed kernel input is a new tag (`-r2`, `-r3`, ...) and a new `KERNEL_SHA`.
 - Do not commit `work/`, `dist/`, build output, zips, images or caches.
 - Do not edit a fetched source in `work/` and call it a fix. Change the pin, the patch or the repository input.
 - Automation and agents must not push, tag, create releases or force-push. A human reviews and performs the push.
@@ -26,19 +27,20 @@ make test
 1. Pick a release tag or commit, not a branch head.
 2. Update `pins.env` with the repository, ref and full SHA.
 3. Update `docs/PINS.md` and, for a source or license change, `THIRD_PARTY.md`.
-4. If the kernel pin moves, update `kernel_sha`, `kernel_release` and `vermagic` in `configs/abi-baseline.json` to the values the new build reports.
-5. Run `make verify-pins`, `make fetch`, `make verify-checkouts` and the relevant tests.
-6. Do not weaken the ABI baseline to make a build pass.
-7. Regenerate `configs/vendor-symvers.json` only from the matching stock QGKI modules; see `docs/ABI.md`.
+4. If an input of the kernel tree moves (`BAKASU_SHA`, `SUSFS_BACKPORT_SHA`, `WIREGUARD_SHA`, a file in `patches/kernel/`), regenerate the integration commit with `make integrate-create`, tag it `-r2`, and move `KERNEL_SHA`, `KERNEL_REF` and `kernel_sha` in `configs/abi-baseline.json`.
+5. If the kernel base moves, update `KERNEL_BASE_SHA`, then `kernel_sha`, `kernel_release` and `vermagic` in `configs/abi-baseline.json` to the values the new export build reports.
+6. Run `make verify-pins`, `make fetch`, `make verify-checkouts`, `make verify-integration`, `make repro-integration` and the relevant tests.
+7. Do not weaken the ABI baseline to make a build pass.
+8. Regenerate `configs/vendor-symvers.json` only from the matching stock QGKI modules; see `docs/ABI.md`.
 
 ## Changing the kernel integration
 
-The integration lives in `scripts/integrate.sh` and `patches/kernel/`. The SUSFS kernel series itself lives in `limtis0/susfs-240-qgki54` and is consumed by pinned SHA. Any patch reject stops the build by design. When a reject is legitimate:
+The integration is one generated commit, built by `scripts/integrate.sh --create` from `scripts/lib/integration.sh` and `patches/kernel/`. `--check` verifies it and writes nothing; `make integrate` runs that mode. The SUSFS kernel series itself lives in `limtis0/susfs-240-qgki54` and is consumed by pinned SHA. Any patch reject stops `--create` before a commit is written. When a reject is legitimate:
 
 1. Fix it in the backport repository, not here.
 2. Raise `SUSFS_BACKPORT_SHA` in `pins.env` in the same change.
-3. If the reject is device-specific, add a patch under `patches/kernel/` and a check that the resulting call sites exist.
-4. Rebuild and run `make gate`.
+3. If the reject is device-specific, add a patch under `patches/kernel/` and to `PATCH_ORDER` in `scripts/lib/integration.sh`.
+4. Regenerate with `make integrate-create`, then run `make repro-integration`, `make build` and `make gate`.
 
 ## Changing configuration
 
@@ -46,11 +48,14 @@ Add options to `configs/moonstone_susfs.fragment`. The parser accepts `y`, `n`, 
 
 ## Tests
 
-`tests/run.sh` must stay fast and offline. It must not run `fetch`, `integrate`, `build` or `package`. Add a test when you change:
+`tests/run.sh` must stay fast and offline. It must not run `fetch`, `build` or `package`, and must not touch `work/`; integration tests work in temporary repositories. Add a test when you change:
 
 - `scripts/lib/config.sh`
 - `scripts/lib/common.sh`
 - `scripts/lib/git.sh`
+- `scripts/lib/integration.sh`
+- `scripts/integrate.sh`
+- `scripts/integration-repro.sh`
 - `scripts/abi-gate.sh`
 - `scripts/abi-symvers.sh`
 - pin verification behavior

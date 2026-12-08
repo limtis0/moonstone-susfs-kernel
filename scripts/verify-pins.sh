@@ -4,20 +4,63 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/lib/common.sh"
 source "$SCRIPT_DIR/lib/git.sh"
+source "$SCRIPT_DIR/lib/integration.sh"
 
 ROOT_DIR="$(repository_root)"
 WORK_DIR="${WORK_DIR:-$ROOT_DIR/work}"
-source "$ROOT_DIR/pins.env"
+PATCHES_DIR="${PATCHES_DIR:-$ROOT_DIR/patches/kernel}"
+PINS="${PINS:-$ROOT_DIR/pins.env}"
 
 EXPECTED_CLANG_VERSION="11.0.2"
+PINNED_SOURCES=(kernel bakasu susfs susfs-backport anykernel3 toolchain wireguard)
 
-check_sources() {
+pin_variable() {
+    case "$1" in
+        kernel) printf 'KERNEL_SHA\n' ;;
+        bakasu) printf 'BAKASU_SHA\n' ;;
+        susfs) printf 'SUSFS_SHA\n' ;;
+        susfs-backport) printf 'SUSFS_BACKPORT_SHA\n' ;;
+        anykernel3) printf 'AK3_SHA\n' ;;
+        toolchain) printf 'CLANG_SHA\n' ;;
+        wireguard) printf 'WIREGUARD_SHA\n' ;;
+        *) die "unknown source: $1" ;;
+    esac
+}
+
+pinned_sha() {
+    local name
+    name="$(pin_variable "$1")"
+    printf '%s\n' "${!name:-}"
+}
+
+check_pins_format() {
+    local label name value
+    [ -n "${KERNEL_REF:-}" ] || die "KERNEL_REF is not set in $PINS"
+    for label in "${PINNED_SOURCES[@]}"; do
+        name="$(pin_variable "$label")"
+        value="${!name:-}"
+        [[ "$value" =~ ^[0-9a-f]{40}$ ]] || die "$name is not pinned to a full commit SHA: ${value:-<unset>}"
+    done
+    [[ "${KERNEL_BASE_SHA:-}" =~ ^[0-9a-f]{40}$ ]] ||
+        die "KERNEL_BASE_SHA is not pinned to a full commit SHA: ${KERNEL_BASE_SHA:-<unset>}"
+}
+
+check_kernel() {
     assert_checkout "$WORK_DIR/kernel" "$KERNEL_SHA" "kernel"
-    assert_checkout "$WORK_DIR/bakasu" "$BAKASU_SHA" "bakasu"
-    assert_checkout "$WORK_DIR/susfs" "$SUSFS_SHA" "susfs"
-    assert_checkout "$WORK_DIR/anykernel3" "$AK3_SHA" "anykernel3"
-    assert_checkout "$WORK_DIR/toolchain" "$CLANG_SHA" "toolchain"
-    assert_checkout "$WORK_DIR/wireguard" "$WIREGUARD_SHA" "wireguard"
+    assert_clean_checkout "$WORK_DIR/kernel" "kernel"
+    assert_ref_target "$WORK_DIR/kernel" "$KERNEL_REF" "$KERNEL_SHA"
+    check_integration "$WORK_DIR/kernel" "$PATCHES_DIR"
+}
+
+check_other_sources() {
+    local label
+    for label in "${PINNED_SOURCES[@]}"; do
+        if [ "$label" = kernel ]; then
+            continue
+        fi
+        assert_checkout "$WORK_DIR/$label" "$(pinned_sha "$label")" "$label"
+        assert_clean_checkout "$WORK_DIR/$label" "$label"
+    done
 }
 
 read_clang_version_line() {
@@ -37,7 +80,10 @@ check_clang_version() {
 
 main() {
     require_command git
-    check_sources
+    load_pins "$PINS"
+    check_pins_format
+    check_kernel
+    check_other_sources
     check_clang_version
     log_info "pins verified"
 }

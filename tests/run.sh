@@ -10,6 +10,8 @@ trap 'rm -rf "$TMP_DIR"' EXIT
 
 source "$ROOT_DIR/scripts/lib/common.sh"
 source "$ROOT_DIR/scripts/lib/config.sh"
+source "$ROOT_DIR/scripts/lib/git.sh"
+source "$ROOT_DIR/scripts/lib/integration.sh"
 source "$ROOT_DIR/scripts/abi-gate.sh"
 set +e
 
@@ -53,6 +55,16 @@ assert_contains() {
         pass "$name"
     else
         fail "$name (missing [$needle] in [$haystack])"
+    fi
+}
+
+assert_exists() {
+    local path="$1"
+    local name="$2"
+    if [ -e "$path" ]; then
+        pass "$name"
+    else
+        fail "$name (missing $path)"
     fi
 }
 
@@ -220,34 +232,47 @@ test_abi_gate_release() {
     assert_eq "5.4.283~positron" "$(image_release)" "abi-gate reads the image release, not the format string"
 }
 
-test_abi_gate_release_suffix() {
-    local repo="$TMP_DIR/gate-repo"
-    local short
-    mkdir -p "$repo"
+test_abi_gate_source_stamp() {
+    local repo="$TMP_DIR/stamp-repo"
+    local out="$TMP_DIR/stamp-out"
+    local src="$TMP_DIR/stamp-src"
+    local sha
+    local tree
+    mkdir -p "$repo" "$out" "$src"
     git -C "$repo" init -q
     git -C "$repo" config user.email "test@example.invalid"
     git -C "$repo" config user.name "test"
     git -C "$repo" config commit.gpgsign false
-    printf '%s\n' "release" >"$repo/file"
+    printf '%s\n' "stamp" >"$repo/file"
     git -C "$repo" add file
-    git -C "$repo" commit -q -m "release"
-    short="$(git -C "$repo" rev-parse --short=8 HEAD)"
+    git -C "$repo" commit -q -m "stamp"
+    sha="$(git -C "$repo" rev-parse HEAD)"
+    tree="$(git -C "$repo" rev-parse 'HEAD^{tree}')"
     KERNEL_DIR="$repo"
-    if release_matches "5.4.283~positron/$short" "5.4.283~positron"; then
-        pass "abi-gate accepts a git suffix that names HEAD"
+    KERNEL_SHA="$sha"
+    OUT_DIR="$out"
+    SRC_DIR="$src"
+    SOURCE_STAMP="$out/.moonstone-source"
+    printf 'sha %s\ntree %s\nsrctree %s\n' "$sha" "$tree" "$src" >"$SOURCE_STAMP"
+    if (check_source_stamp) >/dev/null 2>&1; then
+        pass "abi-gate accepts a build stamp for the pinned commit"
     else
-        fail "abi-gate accepts a git suffix that names HEAD"
+        fail "abi-gate accepts a build stamp for the pinned commit"
     fi
-    if release_matches "5.4.283~positron/0000000" "5.4.283~positron"; then
-        fail "abi-gate rejects a git suffix that does not name HEAD"
+    KERNEL_SHA="0000000000000000000000000000000000000000"
+    if (check_source_stamp) >/dev/null 2>&1; then
+        fail "abi-gate rejects a build stamp from another commit"
     else
-        pass "abi-gate rejects a git suffix that does not name HEAD"
+        pass "abi-gate rejects a build stamp from another commit"
     fi
-    if release_matches "5.4.283~positron" "5.4.283~positron"; then
-        pass "abi-gate accepts the exact baseline release"
+    KERNEL_SHA="$sha"
+    mkdir -p "$src/.git"
+    if (check_source_stamp) >/dev/null 2>&1; then
+        fail "abi-gate rejects a source tree that is a git checkout"
     else
-        fail "abi-gate accepts the exact baseline release"
+        pass "abi-gate rejects a source tree that is a git checkout"
     fi
+    rm -rf "$src/.git"
 }
 
 test_abi_gate_vermagic() {
@@ -332,6 +357,16 @@ test_pins_env_shas() {
     if ! grep -qE '^SUSFS_BACKPORT_SHA=' "$pins"; then
         fail "pins.env pins SUSFS_BACKPORT_SHA"
     fi
+    if grep -qE '^KERNEL_BASE_SHA=[0-9a-f]{40}$' "$pins"; then
+        pass "pins.env pins KERNEL_BASE_SHA"
+    else
+        fail "pins.env pins KERNEL_BASE_SHA"
+    fi
+    if grep -qE '^KERNEL_REF=.+$' "$pins"; then
+        pass "pins.env names KERNEL_REF"
+    else
+        fail "pins.env names KERNEL_REF"
+    fi
 }
 
 test_repack_boot_verify() {
@@ -360,6 +395,320 @@ test_repack_boot_verify() {
     fi
 }
 
+fixture_commit() {
+    local repo="$1"
+    local message="$2"
+    git -C "$repo" add -A >/dev/null
+    git -C "$repo" commit -q -m "$message"
+}
+
+fixture_init() {
+    local repo="$1"
+    git -C "$repo" init -q -b main
+    git -C "$repo" config user.email "test@example.invalid"
+    git -C "$repo" config user.name "test"
+    git -C "$repo" config commit.gpgsign false
+}
+
+setup_kernel_fixture() {
+    local repo="$1"
+    mkdir -p "$repo/fs" "$repo/include/linux" "$repo/kernel" "$repo/drivers/net" "$repo/drivers/input"
+    printf 'obj-y += core.o\n' >"$repo/fs/Makefile"
+    printf 'struct kernel_header { int version; };\n' >"$repo/include/linux/kernel.h"
+    printf 'version=1\n' >"$repo/patchable.txt"
+    printf 'charge=0\n' >"$repo/charge.txt"
+    printf 'endmenu\n' >"$repo/drivers/Kconfig"
+    printf 'obj-y += net/\n' >"$repo/drivers/Makefile"
+    printf 'endmenu\n' >"$repo/drivers/net/Kconfig"
+    printf 'obj-y += ethernet/\n' >"$repo/drivers/net/Makefile"
+    printf 'void ksu_handle_setresuid(void) {}\n' >"$repo/kernel/sys.c"
+    printf 'void ksu_handle_sys_reboot(void) {}\n' >"$repo/kernel/reboot.c"
+    printf 'void ksu_handle_execveat(void) {}\n' >"$repo/fs/exec.c"
+    printf 'void ksu_handle_faccessat(void) {}\n' >"$repo/fs/open.c"
+    printf 'void ksu_handle_sys_read(void) {}\n' >"$repo/fs/read_write.c"
+    printf 'void ksu_handle_stat(void) {}\nvoid ksu_handle_vfs_fstat(void) {}\n' >"$repo/fs/stat.c"
+    printf 'void ksu_handle_input_handle_event(void) {}\n' >"$repo/drivers/input/input.c"
+    fixture_init "$repo"
+    fixture_commit "$repo" base
+    git -C "$repo" switch -q -c side
+    printf 'side\n' >"$repo/side.txt"
+    fixture_commit "$repo" side
+    git -C "$repo" switch -q main
+    printf 'main\n' >"$repo/main.txt"
+    fixture_commit "$repo" main
+    git -C "$repo" merge -q --no-ff -m "Merge side" side
+}
+
+setup_bakasu_fixture() {
+    local repo="$1"
+    mkdir -p "$repo/kernel/core"
+    printf 'obj-y += core/\n' >"$repo/kernel/Kbuild"
+    printf 'int ksu_init(void) { return 0; }\n' >"$repo/kernel/core/ksu.c"
+    fixture_init "$repo"
+    fixture_commit "$repo" bakasu
+}
+
+setup_wireguard_fixture() {
+    local repo="$1"
+    mkdir -p "$repo/src"
+    printf 'obj-y += main.o\n' >"$repo/src/Kbuild"
+    printf 'config WIREGUARD\n\ttristate "WireGuard"\n' >"$repo/src/Kconfig"
+    printf 'int wireguard_init(void) { return 0; }\n' >"$repo/src/main.c"
+    fixture_init "$repo"
+    fixture_commit "$repo" wireguard
+}
+
+setup_backport_fixture() {
+    local dir="$1"
+    mkdir -p "$dir/scripts" "$dir/vendor/fs" "$dir/vendor/include/linux"
+    cat >"$dir/scripts/apply.sh" <<'FIXTURE'
+#!/usr/bin/env bash
+set -euo pipefail
+TREE="${1:?usage: apply.sh <kernel-tree>}"
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cp "$HERE/vendor/fs/susfs.c" "$TREE/fs/susfs.c"
+cp "$HERE/vendor/include/linux/susfs.h" "$TREE/include/linux/susfs.h"
+cp "$HERE/vendor/include/linux/susfs_def.h" "$TREE/include/linux/susfs_def.h"
+printf "obj-\$(CONFIG_KSU_SUSFS) += susfs.o\n" >>"$TREE/fs/Makefile"
+FIXTURE
+    chmod +x "$dir/scripts/apply.sh"
+    printf 'int susfs_add_sus_map(void) { return 0; }\n' >"$dir/vendor/fs/susfs.c"
+    printf '#define SUSFS_VERSION "v2.4.0"\n' >"$dir/vendor/include/linux/susfs.h"
+    printf '#define SUSFS_DEF 1\n' >"$dir/vendor/include/linux/susfs_def.h"
+}
+
+setup_patches_fixture() {
+    local dir="$1"
+    mkdir -p "$dir"
+    cat >"$dir/usb-peripheral-reconcile.patch" <<'FIXTURE'
+diff --git a/patchable.txt b/patchable.txt
+--- a/patchable.txt
++++ b/patchable.txt
+@@ -1 +1 @@
+-version=1
++version=2
+FIXTURE
+    cat >"$dir/charge-limit.patch" <<'FIXTURE'
+diff --git a/charge.txt b/charge.txt
+--- a/charge.txt
++++ b/charge.txt
+@@ -1 +1 @@
+-charge=0
++charge=1
+FIXTURE
+}
+
+write_fixture_pins() {
+    local file="$1"
+    local kernel_sha="$2"
+    local base_sha="$3"
+    {
+        printf 'KERNEL_REPO=%s\n' "$FX_KERNEL"
+        printf 'KERNEL_REF=main\n'
+        printf 'KERNEL_SHA=%s\n' "$kernel_sha"
+        printf 'KERNEL_BASE_SHA=%s\n' "$base_sha"
+        printf 'BAKASU_REPO=%s\n' "$FX_BAKASU"
+        printf 'BAKASU_REF=main\n'
+        printf 'BAKASU_SHA=%s\n' "$FX_BAKASU_SHA"
+        printf 'SUSFS_BACKPORT_REPO=%s\n' "$FX_BACKPORT"
+        printf 'SUSFS_BACKPORT_REF=main\n'
+        printf 'SUSFS_BACKPORT_SHA=%s\n' "$FX_BACKPORT_SHA"
+        printf 'WIREGUARD_REPO=%s\n' "$FX_WIREGUARD"
+        printf 'WIREGUARD_REF=main\n'
+        printf 'WIREGUARD_SHA=%s\n' "$FX_WIREGUARD_SHA"
+    } >"$file"
+}
+
+run_integrate() {
+    PINS="$FX_PINS" \
+        KERNEL_DIR="$FX_KERNEL" \
+        PATCHES_DIR="$FX_PATCHES" \
+        BAKASU_DIR="$FX_BAKASU" \
+        BACKPORT_DIR="$FX_BACKPORT" \
+        WIREGUARD_DIR="$FX_WIREGUARD" \
+        "$ROOT_DIR/scripts/integrate.sh" "$@" 2>&1
+}
+
+test_assert_helpers() {
+    local repo="$TMP_DIR/assert-repo"
+    local merge
+    local side
+    setup_kernel_fixture "$repo"
+    merge="$(git -C "$repo" rev-parse main)"
+    side="$(git -C "$repo" rev-parse side)"
+    if (assert_merge_commit "$repo" "$merge") >/dev/null 2>&1; then
+        pass "assert_merge_commit accepts a two-parent merge"
+    else
+        fail "assert_merge_commit accepts a two-parent merge"
+    fi
+    if (assert_merge_commit "$repo" "$side") >/dev/null 2>&1; then
+        fail "assert_merge_commit rejects a single-parent commit"
+    else
+        pass "assert_merge_commit rejects a single-parent commit"
+    fi
+    if (assert_parent "$repo" "$merge" "$side") >/dev/null 2>&1; then
+        fail "assert_parent rejects a wrong parent"
+    else
+        pass "assert_parent rejects a wrong parent"
+    fi
+    if (assert_parent "$repo" "$merge" "$(git -C "$repo" rev-parse "$merge^")") >/dev/null 2>&1; then
+        pass "assert_parent accepts the real parent"
+    else
+        fail "assert_parent accepts the real parent"
+    fi
+    git -C "$repo" tag -a moonstone-test-r1 -m "test tag" "$merge"
+    if (assert_ref_target "$repo" moonstone-test-r1 "$merge") >/dev/null 2>&1; then
+        pass "assert_ref_target accepts a tag that names the pin"
+    else
+        fail "assert_ref_target accepts a tag that names the pin"
+    fi
+    if (assert_ref_target "$repo" moonstone-test-r1 "$side") >/dev/null 2>&1; then
+        fail "assert_ref_target rejects a tag on another commit"
+    else
+        pass "assert_ref_target rejects a tag on another commit"
+    fi
+}
+
+test_integration_message() {
+    local patches="$TMP_DIR/message-patches"
+    local first
+    local second
+    local expected_hash
+    setup_patches_fixture "$patches"
+    KERNEL_BASE_SHA="1111111111111111111111111111111111111111"
+    BAKASU_SHA="2222222222222222222222222222222222222222"
+    SUSFS_BACKPORT_SHA="3333333333333333333333333333333333333333"
+    WIREGUARD_SHA="4444444444444444444444444444444444444444"
+    first="$(build_commit_message "$patches")"
+    second="$(build_commit_message "$patches")"
+    assert_eq "$first" "$second" "the integration message is deterministic"
+    assert_contains "$first" "Moonstone-Integration: 1" "the integration message carries the marker"
+    assert_contains "$first" "Base: $KERNEL_BASE_SHA" "the integration message names the base"
+    assert_contains "$first" "BakaSU: $BAKASU_SHA" "the integration message names the BakaSU commit"
+    assert_contains "$first" "SUSFS-Backport: $SUSFS_BACKPORT_SHA" "the integration message names the backport commit"
+    assert_contains "$first" "WireGuard: $WIREGUARD_SHA" "the integration message names the WireGuard commit"
+    expected_hash="$(sha256_file "$patches/charge-limit.patch")"
+    assert_contains "$first" "Patch-SHA256: charge-limit.patch $expected_hash" "the integration message pins the patch bytes"
+}
+
+test_integration_lifecycle() {
+    local fixture="$TMP_DIR/integration"
+    local output
+    local status
+    local sha
+    local message
+    local side
+    local backup="$TMP_DIR/charge-limit.patch.bak"
+    FX_KERNEL="$fixture/kernel"
+    FX_BAKASU="$fixture/bakasu"
+    FX_WIREGUARD="$fixture/wireguard"
+    FX_BACKPORT="$fixture/backport"
+    FX_PATCHES="$fixture/patches/kernel"
+    FX_PINS="$fixture/pins.env"
+    setup_kernel_fixture "$FX_KERNEL"
+    setup_bakasu_fixture "$FX_BAKASU"
+    setup_wireguard_fixture "$FX_WIREGUARD"
+    setup_backport_fixture "$FX_BACKPORT"
+    setup_patches_fixture "$FX_PATCHES"
+    FX_MERGE="$(git -C "$FX_KERNEL" rev-parse main)"
+    FX_BAKASU_SHA="$(git -C "$FX_BAKASU" rev-parse HEAD)"
+    FX_WIREGUARD_SHA="$(git -C "$FX_WIREGUARD" rev-parse HEAD)"
+    FX_BACKPORT_SHA="5555555555555555555555555555555555555555"
+    side="$(git -C "$FX_KERNEL" rev-parse side)"
+    write_fixture_pins "$FX_PINS" "$FX_MERGE" "$FX_MERGE"
+
+    output="$(run_integrate --create)"
+    status=$?
+    if [ "$status" -ne 0 ]; then
+        fail "integrate --create builds the integration commit ($output)"
+        return 0
+    fi
+    pass "integrate --create builds the integration commit"
+    sha="$(git -C "$FX_KERNEL" rev-parse HEAD)"
+    assert_eq "$(printf '%s' "$output" | cut -d' ' -f1)" "$sha" "integrate --create reports the commit it made"
+    if [ "$sha" = "$FX_MERGE" ]; then
+        fail "integrate --create commits on top of the base"
+    else
+        pass "integrate --create commits on top of the base"
+    fi
+    assert_eq "$FX_MERGE" "$(git -C "$FX_KERNEL" rev-parse 'HEAD^')" "the integration commit has one parent, the base"
+    message="$(git -C "$FX_KERNEL" log -1 --format=%B "$sha")"
+    assert_contains "$message" "Base: $FX_MERGE" "the integration commit records its base"
+    assert_contains "$message" "Moonstone-Integration: 1" "the integration commit carries the marker"
+    assert_eq "Moonstone Integration|integration@moonstone.invalid" \
+        "$(git -C "$FX_KERNEL" log -1 --format='%an|%ae')" "the integration commit uses the fixed identity"
+    assert_eq "$(git -C "$FX_KERNEL" log -1 --format=%ct "$FX_MERGE")" \
+        "$(git -C "$FX_KERNEL" log -1 --format=%ct "$sha")" "the integration commit reuses the base commit date"
+    assert_exists "$FX_KERNEL/drivers/kernelsu/Kbuild" "the BakaSU tree is vendored as files"
+    assert_exists "$FX_KERNEL/drivers/kernelsu/PROVENANCE" "the vendored BakaSU tree carries its provenance"
+    assert_exists "$FX_KERNEL/drivers/net/wireguard/Kbuild" "the WireGuard tree is vendored as files"
+    assert_exists "$FX_KERNEL/fs/susfs.c" "the SUSFS backport ran"
+    assert_eq "" "$(git -C "$FX_KERNEL" ls-tree -r "$sha" | awk '$1 == "160000" { print $4 }')" \
+        "the integration tree records no gitlink"
+
+    write_fixture_pins "$FX_PINS" "$sha" "$FX_MERGE"
+    output="$(run_integrate --check)"
+    status=$?
+    if [ "$status" -eq 0 ]; then
+        pass "integrate --check accepts the created commit"
+    else
+        fail "integrate --check accepts the created commit ($output)"
+    fi
+
+    printf 'dirty\n' >"$FX_KERNEL/untracked.txt"
+    output="$(run_integrate --check)"
+    status=$?
+    rm -f "$FX_KERNEL/untracked.txt"
+    if [ "$status" -ne 0 ]; then
+        pass "integrate --check rejects a dirty tree"
+        assert_contains "$output" "not clean" "integrate --check names the dirty tree"
+    else
+        fail "integrate --check rejects a dirty tree"
+    fi
+
+    write_fixture_pins "$FX_PINS" "$sha" "$side"
+    output="$(run_integrate --check)"
+    status=$?
+    if [ "$status" -ne 0 ]; then
+        pass "integrate --check rejects a wrong base"
+        assert_contains "$output" "parent is" "integrate --check names the parent mismatch"
+    else
+        fail "integrate --check rejects a wrong base"
+    fi
+    write_fixture_pins "$FX_PINS" "$sha" "$FX_MERGE"
+
+    cp "$FX_PATCHES/charge-limit.patch" "$backup"
+    printf '\n' >>"$FX_PATCHES/charge-limit.patch"
+    output="$(run_integrate --check)"
+    status=$?
+    cp "$backup" "$FX_PATCHES/charge-limit.patch"
+    if [ "$status" -ne 0 ]; then
+        pass "integrate --check rejects an edited patch"
+        assert_contains "$output" "Patch-SHA256" "integrate --check names the patch hash mismatch"
+    else
+        fail "integrate --check rejects an edited patch"
+    fi
+
+    output="$(PINS="$FX_PINS" KERNEL_DIR="$FX_KERNEL" PATCHES_DIR="$FX_PATCHES" \
+        BAKASU_DIR="$FX_BAKASU" BACKPORT_DIR="$FX_BACKPORT" WIREGUARD_DIR="$FX_WIREGUARD" \
+        "$ROOT_DIR/scripts/integration-repro.sh" 2>&1)"
+    status=$?
+    if [ "$status" -eq 0 ]; then
+        pass "integration-repro reproduces the pinned commit in a scratch worktree"
+    else
+        fail "integration-repro reproduces the pinned commit in a scratch worktree ($output)"
+    fi
+
+    output="$(run_integrate --create --expect 9999999999999999999999999999999999999999)"
+    status=$?
+    if [ "$status" -ne 0 ]; then
+        pass "integrate --create --expect rejects a different commit"
+        assert_contains "$output" "is not" "integrate --create --expect names the mismatch"
+    else
+        fail "integrate --create --expect rejects a different commit"
+    fi
+}
+
 main() {
     require_command git
     require_command python3
@@ -372,10 +721,13 @@ main() {
     test_abi_baseline_pins
     test_abi_gate_config
     test_abi_gate_release
-    test_abi_gate_release_suffix
+    test_abi_gate_source_stamp
     test_abi_gate_vermagic
     test_fragment_options
     test_pins_env_shas
+    test_assert_helpers
+    test_integration_message
+    test_integration_lifecycle
     test_repack_boot_verify
     printf '\n%d passed, %d failed, %d skipped\n' "$PASS" "$FAIL" "$SKIP"
     [ "$FAIL" -eq 0 ]

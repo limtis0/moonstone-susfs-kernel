@@ -1,6 +1,6 @@
 {
   "kernel_release": "5.4.283~positron",
-  "kernel_sha": "42e99ef7fcd885b2e8c2ebbc7e0c700f1294c52d",
+  "kernel_sha": "5ca054ef75ec1f5edcf40bd69c816a38c827a6c7",
   "vermagic": "5.4.283~positron SMP preempt mod_unload modversions aarch64",
   "required_config": {
     "CONFIG_LTO_CLANG": "y",

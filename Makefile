@@ -5,9 +5,9 @@ SHELL := /bin/bash
 JOBS ?= 2
 export JOBS
 
-.PHONY: all fetch verify-checkouts integrate build gate package lint test verify-pins clean help
+.PHONY: all fetch verify-checkouts integrate integrate-create verify-integration repro-integration build gate package lint test verify-pins clean help
 
-all: verify-pins fetch verify-checkouts integrate build gate package
+all: verify-pins fetch verify-checkouts verify-integration build gate package
 
 verify-pins:
 	@set -euo pipefail; \
@@ -28,6 +28,10 @@ verify-pins:
 	        exit 1; \
 	    fi; \
 	done; \
+	if [ -z "$${KERNEL_REF:-}" ]; then \
+	    printf 'error: KERNEL_REF is not set\n' >&2; \
+	    exit 1; \
+	fi; \
 	printf '%s\n' "pins.env is valid"
 
 fetch:
@@ -37,7 +41,16 @@ verify-checkouts:
 	./scripts/verify-pins.sh
 
 integrate:
-	./scripts/integrate.sh
+	./scripts/integrate.sh --check
+
+integrate-create:
+	./scripts/integrate.sh --create
+
+verify-integration:
+	./scripts/integrate.sh --check
+
+repro-integration:
+	./scripts/integration-repro.sh
 
 build:
 	./scripts/build.sh
@@ -65,12 +78,15 @@ clean:
 
 help:
 	@printf '%s\n' \
-	    'make all               run verify-pins, fetch, verify-checkouts, integrate, build, gate and package' \
-	    'make verify-pins       validate the SHA pins in pins.env' \
-	    'make fetch             clone the pinned sources into work/' \
-	    'make verify-checkouts  verify fetched checkouts and the clang version' \
-	    'make integrate         install BakaSU and apply the SUSFS patches' \
-	    'make build             configure and build Image with clang and LLD' \
+	    'make all               run the whole pipeline: verify-pins, fetch, verify-checkouts, verify-integration, build, gate, package' \
+	    'make verify-pins       validate the SHA pins and KERNEL_REF in pins.env' \
+	    'make fetch             fetch the pinned sources into work/; the kernel and its base at depth 2' \
+	    'make verify-checkouts  verify every checkout, the integration commit and the clang version' \
+	    'make integrate         verify the integration commit; writes nothing' \
+	    'make integrate-create  rebuild the integration commit on KERNEL_BASE_SHA' \
+	    'make verify-integration  verify the integration commit on the pinned base; writes nothing' \
+	    'make repro-integration reproduce the integration commit in a scratch worktree and compare the SHA' \
+	    'make build             export KERNEL_SHA into work/src and build Image into work/out' \
 	    'make gate              check the build against configs/abi-baseline.json and report vendor CRCs' \
 	    'make package           write the AnyKernel3 zip and checksums to dist/' \
 	    'make lint              run shellcheck, shfmt, yamllint and jq' \

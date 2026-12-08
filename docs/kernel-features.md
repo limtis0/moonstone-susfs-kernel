@@ -38,7 +38,7 @@ tc qdisc show
 
 ## WireGuard
 
-Built in from `WireGuard/wireguard-linux-compat` tag `v1.0.20220627`, commit `18fbcd68a35a892527345dc5679d0b2d860ee004`. `scripts/fetch.sh` clones it to `work/wireguard`; `scripts/integrate.sh` copies `work/wireguard/src` to `drivers/net/wireguard` and wires the Kconfig source and Makefile object. `CONFIG_WIREGUARD=y` builds it into the kernel image, so there is no `wireguard.ko` to load.
+Built in from `WireGuard/wireguard-linux-compat` tag `v1.0.20220627`, commit `18fbcd68a35a892527345dc5679d0b2d860ee004`. `scripts/fetch.sh` clones it to `work/wireguard`; `scripts/integrate.sh --create` exports `src/` from the pinned commit into `drivers/net/wireguard` and wires the Kconfig source and Makefile object inside the integration commit. `CONFIG_WIREGUARD=y` builds it into the kernel image, so there is no `wireguard.ko` to load.
 
 The userspace tools `wg` and `wg-quick` are not part of the kernel and are not shipped in this repository. Install them from the ROM or package them separately.
 

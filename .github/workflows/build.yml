@@ -35,13 +35,14 @@ jobs:
           set +a
           {
             printf 'clang_sha=%s\n' "${CLANG_SHA:?CLANG_SHA is not set in pins.env}"
-            printf 'source_hash=%s\n' "$(sha256sum pins.env configs/moonstone_susfs.fragment configs/abi-baseline.json | sha256sum | cut -d' ' -f1)"
+            printf 'kernel_sha=%s\n' "${KERNEL_SHA:?KERNEL_SHA is not set in pins.env}"
+            printf 'source_hash=%s\n' "$(sha256sum pins.env configs/moonstone_susfs.fragment configs/abi-baseline.json patches/kernel/*.patch | sha256sum | cut -d' ' -f1)"
           } >> "$GITHUB_OUTPUT"
 
       - name: install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y git curl zip unzip jq ccache bc bison flex libssl-dev libelf-dev device-tree-compiler cpio rsync xz-utils zstd kmod
+          sudo apt-get install -y git patch curl zip unzip jq ccache bc bison flex libssl-dev libelf-dev device-tree-compiler cpio rsync xz-utils zstd kmod
 
       - name: verify pins
         run: make verify-pins
@@ -51,6 +52,12 @@ jobs:
         with:
           path: work/toolchain
           key: clang-${{ steps.pins.outputs.clang_sha }}
+
+      - name: cache kernel
+        uses: actions/cache@1bd1e32a3bdc45362d1e726936510720a7c30a57
+        with:
+          path: work/kernel
+          key: kernel-${{ steps.pins.outputs.kernel_sha }}
 
       - name: cache ccache
         uses: actions/cache@1bd1e32a3bdc45362d1e726936510720a7c30a57
@@ -66,11 +73,17 @@ jobs:
       - name: verify checkouts
         run: make verify-checkouts
 
-      - name: integrate
-        run: make integrate
+      - name: verify integration
+        run: make verify-integration
+
+      - name: reproduce integration
+        run: make repro-integration
 
       - name: build
         run: make build
+
+      - name: gate
+        run: make gate
 
       - name: package
         run: make package
