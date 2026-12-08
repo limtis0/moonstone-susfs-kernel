@@ -3,6 +3,9 @@
 PATCH_ORDER=(
     "usb-peripheral-reconcile.patch"
     "charge-limit.patch"
+    "glink-tx-wakeup.patch"
+    "socinfo-leak.patch"
+    "pm-needs-force-resume.patch"
 )
 
 SUSFS_HOOK_SITES=(

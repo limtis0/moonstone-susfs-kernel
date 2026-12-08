@@ -1,0 +1,12 @@
+diff --git a/include/linux/pm.h b/include/linux/pm.h
+index 207c44e05..792d0b742 100644
+--- a/include/linux/pm.h
++++ b/include/linux/pm.h
+@@ -617,6 +617,7 @@ struct dev_pm_info {
+ 	unsigned int		idle_notification:1;
+ 	unsigned int		request_pending:1;
+ 	unsigned int		deferred_resume:1;
++	unsigned int		needs_force_resume:1;
+ 	unsigned int		runtime_auto:1;
+ 	bool			ignore_children:1;
+ 	unsigned int		no_callbacks:1;

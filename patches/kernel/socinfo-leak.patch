@@ -1,0 +1,13 @@
+diff --git a/drivers/soc/qcom/socinfo.c b/drivers/soc/qcom/socinfo.c
+index aaa9e789c..95eb676dd 100644
+--- a/drivers/soc/qcom/socinfo.c
++++ b/drivers/soc/qcom/socinfo.c
+@@ -1394,8 +1394,6 @@ static int qcom_socinfo_probe(struct platform_device *pdev)
+ 	if (!qs->attr.soc_id || !qs->attr.revision)
+ 		return -ENOMEM;
+ 
+-	qs->attr.soc_id = kasprintf(GFP_KERNEL, "%d", socinfo_get_id());
+-
+ 	if (socinfo_format >= SOCINFO_VERSION(0, 16)) {
+ 		machine = socinfo_machine(le32_to_cpu(info->id));
+ 		esku = socinfo_get_esku_mapping();

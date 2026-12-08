@@ -417,6 +417,9 @@ setup_kernel_fixture() {
     printf 'struct kernel_header { int version; };\n' >"$repo/include/linux/kernel.h"
     printf 'version=1\n' >"$repo/patchable.txt"
     printf 'charge=0\n' >"$repo/charge.txt"
+    printf 'glink=0\n' >"$repo/glink.txt"
+    printf 'socinfo=0\n' >"$repo/socinfo.txt"
+    printf 'pm=0\n' >"$repo/pm.txt"
     printf 'endmenu\n' >"$repo/drivers/Kconfig"
     printf 'obj-y += net/\n' >"$repo/drivers/Makefile"
     printf 'endmenu\n' >"$repo/drivers/net/Kconfig"
@@ -495,6 +498,30 @@ diff --git a/charge.txt b/charge.txt
 @@ -1 +1 @@
 -charge=0
 +charge=1
+FIXTURE
+    cat >"$dir/glink-tx-wakeup.patch" <<'FIXTURE'
+diff --git a/glink.txt b/glink.txt
+--- a/glink.txt
++++ b/glink.txt
+@@ -1 +1 @@
+-glink=0
++glink=1
+FIXTURE
+    cat >"$dir/socinfo-leak.patch" <<'FIXTURE'
+diff --git a/socinfo.txt b/socinfo.txt
+--- a/socinfo.txt
++++ b/socinfo.txt
+@@ -1 +1 @@
+-socinfo=0
++socinfo=1
+FIXTURE
+    cat >"$dir/pm-needs-force-resume.patch" <<'FIXTURE'
+diff --git a/pm.txt b/pm.txt
+--- a/pm.txt
++++ b/pm.txt
+@@ -1 +1 @@
+-pm=0
++pm=1
 FIXTURE
 }
 
