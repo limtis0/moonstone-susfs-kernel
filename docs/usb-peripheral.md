@@ -30,14 +30,13 @@ disabled.
   non-destructive replay. Only if the UDC is still not attached two seconds
   later does it perform a single reset (disconnect, pause, replay) and stop.
   There is no periodic retry and no teardown of a working link.
-- The driver now also listens to the charger's `usb` power supply, which is the
-  event that actually fires on plug (`usb online = 1`). Previously only the
-  extcon notifier carried that information, and the event was lost before it
-  reached the glue driver; the power-supply path schedules the recovery 500 ms
-  after the change, so the extcon state has settled by the time it replays.
+- The driver also listens to the charger's `usb` power supply, the event that
+  fires on plug (`usb online = 1`). The extcon notifier alone can lose it before
+  it reaches the glue driver; the power-supply path schedules recovery 500 ms
+  after the change, so the extcon state has settled before the replay.
 
-The former `HACK(coldboot-usb)` one-shot 20 s timer is gone; recovery is
-event-driven and works the same at boot and during use.
+Recovery is event-driven, with no periodic timer, and behaves the same at boot
+and during use.
 
 ## Verification
 
