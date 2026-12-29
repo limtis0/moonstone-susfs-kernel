@@ -1,0 +1,63 @@
+diff --git a/techpack/display/msm/msm_cooling_device.c b/techpack/display/msm/msm_cooling_device.c
+index c2cc26e75..9acf00a02 100644
+--- a/techpack/display/msm/msm_cooling_device.c
++++ b/techpack/display/msm/msm_cooling_device.c
+@@ -22,9 +22,11 @@ static int sde_cdev_get_cur_brightness(struct thermal_cooling_device *cdev,
+ 					unsigned long *state)
+ {
+ 	struct sde_cdev *disp_cdev = (struct sde_cdev *)cdev->devdata;
++	unsigned long max_brightness = disp_cdev->bd->props.max_brightness;
+ 
+-	*state = ((disp_cdev->bd->props.max_brightness -
+-			disp_cdev->thermal_state) / disp_cdev->cdev_sf);
++	*state = (max_brightness > disp_cdev->thermal_state ?
++		  (max_brightness - disp_cdev->thermal_state) : 0) /
++		 disp_cdev->cdev_sf;
+ 
+ 	return 0;
+ }
+@@ -69,8 +71,8 @@ struct sde_cdev *backlight_cdev_register(struct device *dev,
+ 	disp_cdev = devm_kzalloc(dev, sizeof(*disp_cdev), GFP_KERNEL);
+ 	if (!disp_cdev)
+ 		return ERR_PTR(-ENOMEM);
+-	disp_cdev->thermal_state = 0;
+ 	disp_cdev->bd = bd;
++	disp_cdev->thermal_state = bd->props.max_brightness;
+ 
+ 	if (bd->props.max_brightness > BRIGHTNESS_CDEV_MAX)
+ 		disp_cdev->cdev_sf = (bd->props.max_brightness /
+diff --git a/techpack/display/msm/sde/sde_connector.c b/techpack/display/msm/sde/sde_connector.c
+index 1460837de..f9555def6 100644
+--- a/techpack/display/msm/sde/sde_connector.c
++++ b/techpack/display/msm/sde/sde_connector.c
+@@ -133,8 +133,13 @@ static int sde_backlight_device_update_status(struct backlight_device *bd)
+ 		}
+ 	}
+ 
+-	if (brightness > bl_max_level)
+-		brightness = bl_max_level;
++	if (!brightness_max_level) {
++		SDE_ERROR("invalid brightness max level\n");
++		return -EINVAL;
++	}
++
++	if (brightness > brightness_max_level)
++		brightness = brightness_max_level;
+ 	if (brightness > c_conn->thermal_max_brightness)
+ 		brightness = c_conn->thermal_max_brightness;
+ 
+@@ -178,7 +183,13 @@ static int sde_backlight_device_update_status(struct backlight_device *bd)
+ 
+ static int sde_backlight_device_get_brightness(struct backlight_device *bd)
+ {
+-	return 0;
++	if (!bd)
++		return 0;
++
++	if (bd->props.brightness > bd->props.max_brightness)
++		return bd->props.max_brightness;
++
++	return bd->props.brightness;
+ }
+ 
+ static const struct backlight_ops sde_backlight_device_ops = {

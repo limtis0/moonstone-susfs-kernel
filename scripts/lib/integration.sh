@@ -8,6 +8,7 @@ PATCH_ORDER=(
     "pm-needs-force-resume.patch"
     "pinctrl-msm-brace.patch"
     "timer-delete-sync.patch"
+    "display-brightness-readback.patch"
 )
 
 SUSFS_HOOK_SITES=(

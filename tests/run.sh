@@ -422,6 +422,7 @@ setup_kernel_fixture() {
     printf 'pm=0\n' >"$repo/pm.txt"
     printf 'pinctrl=0\n' >"$repo/pinctrl.txt"
     printf 'timer=0\n' >"$repo/timer.txt"
+    printf 'display=0\n' >"$repo/display.txt"
     printf 'endmenu\n' >"$repo/drivers/Kconfig"
     printf 'obj-y += net/\n' >"$repo/drivers/Makefile"
     printf 'endmenu\n' >"$repo/drivers/net/Kconfig"
@@ -540,6 +541,14 @@ diff --git a/timer.txt b/timer.txt
 @@ -1 +1 @@
 -timer=0
 +timer=1
+FIXTURE
+    cat >"$dir/display-brightness-readback.patch" <<'FIXTURE'
+diff --git a/display.txt b/display.txt
+--- a/display.txt
++++ b/display.txt
+@@ -1 +1 @@
+-display=0
++display=1
 FIXTURE
 }
 
